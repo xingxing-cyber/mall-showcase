@@ -1,0 +1,57 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {chatStream} from './chat.js'
+
+test('UTF-8 text and CRLF can split at any byte, credentials stay out of the URL', async t => {
+  const payload = 'event:delta\r\ndata:{"value":"耳机\\n¥499"}\r\n\r\nevent:done\ndata:{"value":"key"}\n\n'
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/ai/chat/stream')
+    assert.equal(options.headers.Authorization, 'Bearer test')
+    const data = new ReadableStream({start(controller) {
+      for (const byte of new TextEncoder().encode(payload)) controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    }})
+    return new Response(data, {headers:{'Content-Type':'text/event-stream;charset=UTF-8'}})
+  })
+  let answer = ''
+  const key = await chatStream({message:'预算'}, 'test', undefined, text => { answer += text })
+  assert.equal(key, 'key')
+  assert.equal(answer, '耳机\n¥499')
+})
+
+test('configuration and stream errors are visible to the customer', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({code:7001,msg:'客服尚未配置'}))
+  await assert.rejects(chatStream({}, 'test'), /客服尚未配置/)
+  globalThis.fetch.mock.mockImplementation(async () => new Response('event:failure\ndata:{"value":"稍后再试"}\n\n',
+    {headers:{'Content-Type':'text/event-stream'}}))
+  await assert.rejects(chatStream({}, 'test'), /稍后再试/)
+})
+
+test('server references are separate from text and committed only on done', async t => {
+  const refs = [{filename:'政策.md',seq:2,content:'**退货？** 请联系商家。'}]
+  const chunk = (name,value) => `event:${name}\ndata:${JSON.stringify({value})}\n\n`
+  let payload = chunk('delta','回答') + chunk('sources',refs)
+  t.mock.method(globalThis,'fetch',async () => new Response(payload,{headers:{'Content-Type':'text/event-stream'}}))
+  let sources, answer = ''
+  const run = () => chatStream({},'test',undefined,text => { answer+=text },data => { sources=data })
+  await assert.rejects(run(), /回复中断/)
+  assert.equal(sources,undefined)
+  payload += chunk('done','k')
+  assert.equal(await run(),'k')
+  assert.deepEqual(sources,refs)
+  assert.equal(answer,'回答回答')
+})
+
+test('only committed server metadata supplies cards and feedback IDs', async t => {
+  const chunk = (name,value) => `event:${name}\ndata:${JSON.stringify({value})}\n\n`
+  const products = [{spuId:3, variants:[{skuId:5,stock:1,price:9}]}]
+  let payload = chunk('delta','{"orders":[{"number":"123"}]}') + chunk('meta',{messageId:7,products,role:'user',content:'覆盖回答'})
+  t.mock.method(globalThis,'fetch',async () => new Response(payload,{headers:{'Content-Type':'text/event-stream'}}))
+  let meta
+  const run=()=>chatStream({},'test',undefined,()=>{},undefined,m=>{meta=m})
+  await assert.rejects(run(),/回复中断/)
+  assert.equal(meta,undefined)
+  payload+=chunk('done','abc')
+  assert.equal(await run(),'abc')
+  assert.deepEqual(meta,{messageId:7,products})
+})

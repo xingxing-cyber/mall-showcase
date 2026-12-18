@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 460">
+  <defs>
+    <linearGradient id="aluminum" x2=".8" y2=".5"><stop stop-color="#818690"/><stop offset=".12" stop-color="#e9eaef"/><stop offset=".68" stop-color="#aeb3bc"/><stop offset="1" stop-color="#d6dae1"/></linearGradient>
+    <linearGradient id="edge"><stop stop-color="#555a69"/><stop offset=".04" stop-color="#d1d4de"/><stop offset=".65" stop-color="#9195a2"/><stop offset=".79" stop-color="#ebedf2"/><stop offset=".81" stop-color="#646975"/><stop offset="1" stop-color="#3e414e"/></linearGradient>
+    <linearGradient id="sky" x2=".8" y2=".9"><stop stop-color="#7bb4ff"/><stop offset=".3" stop-color="#c1e5ff"/><stop offset=".62" stop-color="#476aff"/><stop offset="1" stop-color="#01172c"/></linearGradient>
+    <linearGradient id="wave" x1=".1" y1=".15" x2=".7" y2=".9"><stop stop-color="#dffaff"/><stop offset=".18" stop-color="#61c6fe"/><stop offset=".38" stop-color="#3063ea"/><stop offset=".58" stop-color="#2531c3"/><stop offset=".8" stop-color="#09094b"/><stop offset="1" stop-color="#120e65"/></linearGradient>
+    <linearGradient id="silk" x1=".3" x2=".6" y2="1"><stop stop-color="#bceeff"/><stop offset=".2" stop-color="#608eff"/><stop offset=".42" stop-color="#254cf3"/><stop offset=".7" stop-color="#142082"/><stop offset="1" stop-color="#090e33"/></linearGradient>
+    <pattern id="keys" width="26" height="6.1" patternUnits="userSpaceOnUse"><rect width="23" height="5.1" rx="1.8" fill="#262933"/></pattern>
+    <clipPath id="screen"><rect x="7" y="7" width="432" height="245" rx="6"/></clipPath>
+    <filter id="blur" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <ellipse cx="309" cy="385" rx="261" ry="12" fill="#0b1643" opacity=".34" transform="rotate(-6 309 385)" filter="url(#blur)"/>
+  <path fill="url(#edge)" d="M19 410L590 298L590 310Q590 316 584 319L477 372Q471 375 458 376L38 422Q19 423 19 410"/>
+  <g transform="matrix(1 -.11 .17 1 98 87)">
+    <rect width="448" height="270" rx="13" fill="url(#aluminum)" stroke="#545969" stroke-width="2"/>
+    <rect x="1" y="1" width="444" height="267" rx="11" fill="#0e1017"/>
+    <g clip-path="url(#screen)">
+      <path fill="url(#sky)" d="M0 0H450V260H0Z"/>
+      <path fill="url(#wave)" d="M-10 122Q54 205 174 82T470 23V270H-10Z"/>
+      <path fill="url(#silk)" d="M-10 55C86 291 190 -6 321 34S444 125 466 146V276H-10Z"/>
+      <path fill="url(#wave)" d="M-30 80C42 52 114 279 262 127S416 8 461 9V270H-30Z"/>
+      <path fill="url(#silk)" d="M-50 185C144 65 109 371 304 149Q423 23 465 74V276H-50Z"/>
+      <path fill="url(#wave)" d="M73 284C300 323 255 129 427 119L470 117V276Z"/>
+      <path fill="url(#silk)" d="M260 276Q335 91 459 143V275Z"/>
+    </g>
+    <rect x="196" y="4" width="54" height="11" rx="4" fill="#101118"/>
+    <circle cx="223" cy="10" r="2" fill="#2f3949"/>
+  </g>
+  <path fill="url(#aluminum)" d="M19 410L144 350L590 301L469 361Q465 363 452 364L30 411Z"/>
+  <g transform="matrix(1 -.11 -2 .96 144 350)">
+    <rect width="446" height="5" rx="2" fill="#323541"/>
+    <rect x="26" y="8" width="394" height="35" rx="4" fill="url(#keys)"/>
+    <rect x="159" y="37" width="112" height="5" rx="1" fill="#262933"/>
+    <rect x="146" y="47" width="154" height="27" rx="4" fill="#d6d8df" fill-opacity=".33" stroke="#858a97" stroke-width=".75"/>
+  </g>
+  <path d="M198 393L287 383L283 387L204 396Z" fill="#6c7180"/>
+  <path d="M512 348l13 -6m10 -5 11 -5" stroke="#202535" stroke-width="3" stroke-linecap="round"/>
+</svg>

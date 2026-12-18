@@ -1,0 +1,285 @@
+"""Run a private MySQL, Redis, mock model and packaged application. No shared database."""
+import json
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess as sp
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = Path(__file__).resolve().parents[1]
+JAR = ROOT / 'mall/target/mall-0.0.1-SNAPSHOT.jar'
+HOST = '127.0.0.1'
+
+
+FAQ_QUESTIONS = (
+    '买了东西不喜欢怎么办？','那要寄回去吗？','运费谁出？','那我只退其中一件呢？',
+    '退款后优惠券还会回来吗？','如果已经过去了8天呢？','订单多久不付款会取消？',
+    '下单时运费怎么收？','退货运费谁出，优惠券能返还吗？'
+)
+
+
+class Model(BaseHTTPRequestHandler):
+    """The second response is only sent if the model got real data back from the Java tool."""
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        if self.path == '/v1/embeddings':
+            assert self.headers.get('Authorization')=='Bearer mock-managed'
+            if payload['model']=='vector':
+                assert payload['input']=='测试'
+                rows=[dict(embedding=[0.4,0.8])]
+            else:
+                assert isinstance(payload['input'],list) and 1<=len(payload['input'])<=8
+                def encode(text):
+                    assert '禁止发送' not in text
+                    if payload['model']=='faq':
+                        # 未重排时优先返回选购片段，模拟相似度很接近的情况。
+                        if text in FAQ_QUESTIONS: return [1,0]
+                        assert '\n' not in text or len(payload['input'])>1 or text.startswith('##')
+                        score=.564 if '选购商品' in text else .5499
+                        return [score,(1-score**2)**.5]
+                    if text=='维度错误': return [1,2,3]
+                    if text=='零向量': return [0,0]
+                    if text.startswith('运费') or text=='邮寄费用': return [20,0]
+                    if text.startswith('配送'): return [3,4]
+                    return [0,50]
+                rows=[dict(index=i,embedding=encode(t)) for i,t in enumerate(payload['input'])][::-1]
+                if payload['model']=='duplicate': rows[0]['index']=0
+            self.send_response(200)
+            self.send_header('Content-Type','application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps(dict(data=rows,usage=dict(prompt_tokens=3,total_tokens=3))).encode())
+            return
+        assert self.path == '/v1/chat/completions' and payload['stream']
+        if payload['model'] in ('broken','slow','partial'):
+            self.send_response(200)
+            self.send_header('Content-Type','text/event-stream')
+            self.end_headers()
+            if payload['model']=='partial':
+                self.wfile.write(b'data: {"id":"one","model":"partial","choices":[{"index":0,"delta":{"content":"start"}}]}\n\n'*6)
+                self.wfile.flush()
+            if payload['model']!='broken': time.sleep(2)
+            return
+        if payload['model']=='managed-model':
+            assert self.headers.get('Authorization')=='Bearer mock-managed'
+        else:
+            assert payload['model']=='mock'
+        # Even a later product question in the same session must not expose local order turns.
+        assert not any('订单号：' in str(m) or '我现在有什么订单' in str(m) or '样品' in str(m)
+                       for m in payload['messages'] if m['role'] != 'system')
+        last = payload['messages'][-1]
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream; charset=utf-8')
+        self.end_headers()
+
+        def event(delta, finish=None):
+            choice = dict(index=0, delta=delta, finish_reason=finish)
+            data = dict(id='chatcmpl-123', created=1700000000, model='mock',
+                        object='chat.completion.chunk', choices=[choice])
+            if finish == 'stop':
+                data['usage'] = dict(prompt_tokens=30, completion_tokens=10, total_tokens=40)
+            self.wfile.write(('data: ' + json.dumps(data) + '\n\n').encode())
+            self.wfile.flush()
+
+        question = next(m['content'] for m in reversed(payload['messages']) if m['role'] == 'user')
+        evidence = [m['content'] for m in payload['messages'] if m['role']=='user' and m['content'].startswith('本轮商城参考资料')]
+        if question in FAQ_QUESTIONS:
+            assert len(evidence)==1 and 'guide.md' not in evidence[0] and '专属词条' not in evidence[0]
+            assert '本轮资料中直接相关' in payload['messages'][0]['content']
+            if question.startswith('订单'): assert '支付倒计时' in evidence[0]
+            elif question.startswith('运费'): assert '运费由谁承担' in evidence[0]
+            elif question.startswith('退款后'): assert '优惠券有效期不顺延' in evidence[0]
+            elif question.startswith('那要'): assert '退货入库' in evidence[0]
+            elif question.startswith('如果'):
+                assert '本轮时间起点有歧义' in payload['messages'][0]['content']
+                assert '申请入口关闭' in evidence[0] and '优惠券有效期不顺延' in evidence[0]
+            elif question.startswith('下单'): assert '结算页' in evidence[0] and '寄回方式' not in evidence[0]
+            elif question.startswith('退货运费'): assert '运费由谁承担' in evidence[0] and '优惠券有效期不顺延' in evidence[0]
+            else: assert '申请退款' in evidence[0]
+            if question.startswith('那要'):
+                assert any(m['content']=='买了东西不喜欢怎么办？' for m in payload['messages'])
+                assert '退货' in evidence[0]
+            event(dict(role='assistant',content='知识库测试回复'),'stop')
+            return
+        assert not evidence
+        if question=='验证提示词':
+            assert '不要套用其他平台惯例' in payload['messages'][0]['content']
+            assert any(m['role']=='system' and '专属顾问{小优}' in m['content'] and 'searchProducts' in m['content'] for m in payload['messages'])
+            assert payload['temperature']==0.35 and payload['max_tokens']==512, payload.keys()
+            event(dict(role='assistant',content='配置生效'),'stop')
+            return
+        if question=='请只回复 OK':
+            event(dict(role='assistant',content='OK'),'stop')
+            return
+        assert payload['tools']
+        laptop = question in ('轻薄笔记本电脑有什么颜色', '6000 元以内呢？')
+        limited = question == '6000 元以内呢？'
+        if last['role'] == 'tool':
+            products = json.loads(last['content'])
+            if laptop:
+                assert len(products) == 1 and products[0]['name'] == '轻薄笔记本电脑'
+                product = products[0]
+                variants = product['variants']
+                actual = {v['attrs']['颜色']: (v['skuName'], v['price'], v['stock']) for v in variants}
+                expected = {'银灰色': ('银灰色', 5999, 30)}
+                if not limited:
+                    expected['深空灰'] = ('深空灰', 6499, 20)
+                assert actual == expected, actual
+                assert product['minPrice'] == 5999 and product['totalStock'] == (30 if limited else 50)
+                for color, (_, price, stock) in actual.items():
+                    event(dict(content=f'{color} {price:g}元 {stock}件'))
+            else:
+                assert products[0]['name'] == '无线降噪耳机'
+                event(dict(role='assistant', content='推荐'))
+                event(dict(content='无线降噪耳机'))
+            event({}, 'stop')
+        else:
+            if last['content'] == '还有吗':
+                assert any('推荐无线降噪耳机' in str(m) for m in payload['messages'])
+            params = dict(keyword='轻薄笔记本电脑') if laptop else dict(keyword='耳机', maxPrice=600)
+            if limited:
+                params['maxPrice'] = 6000
+            args = json.dumps(params)
+            tool = dict(index=0, id='call_1', type='function', function=dict(name='searchProducts', arguments=args))
+            event(dict(role='assistant', tool_calls=[tool]))
+            event({}, 'tool_calls')
+        self.wfile.write(b'data: [DONE]\n\n')
+
+
+def run(tmp):
+    processes = {}
+
+    def launch(name, cmd, port, env=None):
+        with (tmp / (name + '.log')).open('wb') as log:
+            proc = sp.Popen(cmd, stdout=log, stderr=sp.STDOUT, cwd=tmp, env=env)
+        processes[name] = proc
+        for _ in range(200):
+            if proc.poll() is not None:
+                raise RuntimeError(f'{name} exited with status {proc.returncode}')
+            try:
+                socket.create_connection((HOST, port), .3).close()
+                return
+            except OSError:
+                time.sleep(.3)
+        raise RuntimeError(name + ' timeout')
+
+    for port in (33481, 15393, 18392, 18493):
+        with socket.socket() as sock:
+            sock.bind((HOST, port))
+    datadir = tmp / 'mysql'
+    mysql = ['mysqld', '--no-defaults', '--datadir=' + str(datadir), '--console']
+    client = ['mysql', '--no-defaults', '--default-character-set=utf8mb4', '-uroot', '-h' + HOST, '-P33481']
+    try:
+        with (tmp / 'init.log').open('wb') as log:
+            sp.run(mysql + ['--initialize-insecure'], check=True, cwd=tmp, stdout=log, stderr=sp.STDOUT)
+        launch('mysql', mysql + ['--bind-address=' + HOST, '--port=33481', '--mysqlx=OFF', '--secure-file-priv=NULL'], 33481)
+        launch('redis', ['redis-server', '--bind', HOST, '--port', '15393', '--save', '', '--maxmemory', '64mb'], 15393)
+        actual = sp.check_output(client + ['-N', '-B', '-r', '-e', 'SELECT @@datadir'], text=True).strip()
+        if not datadir.samefile(actual):
+            raise RuntimeError('Test MySQL data directory mismatch, refusing to initialize')
+        with (ROOT / 'mall/src/main/resources/db/schema.sql').open('rb') as schema:
+            sp.run(client, stdin=schema, check=True)
+        for migration_index in range(2):  # 增量脚本需可重复执行
+            with (ROOT / 'mall/src/main/resources/db/phase1.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase2a.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase2b.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase3a.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase3b.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            if migration_index == 0:  # 模拟上一版已有启停状态和密文，验证升级不会重置它们
+                sp.run(client + ['mall','-e',"INSERT INTO ai_settings VALUES(1,0,'https://example.com','old','fixture-cipher')"],check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase4a.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase4b1.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase4b2.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase4b3.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            with (ROOT / 'mall/src/main/resources/db/phase4b5.sql').open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, check=True)
+            if migration_index == 0:  # 模拟服务处理过程中断；重跑迁移不能丢掉原文件
+                sp.run(client + ['mall','-e',"""
+                    INSERT INTO knowledge_base(name) VALUES('migration');
+                    INSERT INTO knowledge_document(base_id,filename,file_size,source,status,attempt,started)
+                    VALUES(LAST_INSERT_ID(),'restart.txt',8,'restored','SPLITTING',1,NOW()-INTERVAL 6 MINUTE);
+                """],check=True)
+        # B2 存量 FAQ：原始文件切成 8 片，向量通过片段外键关联。只写入上方校验过的临时库。
+        guide=(ROOT/'商城客服知识库.md').read_text(encoding='utf-8-sig').strip()
+        parts=[]
+        start=0
+        while start<len(guide):
+            end=min(start+500,len(guide))
+            if end<len(guide):
+                end=next((i for i in range(end,start+250,-1) if guide[i-1] in '\n。！？；.!?;'),end)
+            parts.append(guide[start:end].strip())
+            if end==len(guide): break
+            start=end-50
+        assert len(parts)==8
+        seed="""
+            INSERT INTO knowledge_document(base_id,filename,file_size,source,status,attempt,chunk_count)
+            SELECT id,'legacy.md',%d,UNHEX('%s'),'READY',1,8 FROM knowledge_base WHERE name='migration';
+            SET @doc=LAST_INSERT_ID();
+            INSERT INTO knowledge_index(base_id,profile_id,endpoint,model,status,total,completed,dimensions)
+            SELECT id,999999,'https://example.invalid','old','READY',8,8,2 FROM knowledge_base WHERE name='migration';
+            SET @idx=LAST_INSERT_ID();
+        """ % (len(guide.encode()),guide.encode().hex())
+        for i,part in enumerate(parts,1):
+            seed+=f"INSERT INTO knowledge_chunk VALUES(@doc,{i},UNHEX('{part.encode().hex()}'));\n"
+            seed+=f"INSERT INTO knowledge_vector VALUES(@idx,@doc,{i},UNHEX('000000003f800000'));\n"
+        sp.run(client+['mall'],input=seed.encode(),check=True)
+        legacy = sp.check_output(client + ['mall','-NBr','-e',
+            "SELECT enabled,managed,model,encrypted_key FROM ai_settings WHERE id=1"],text=True)
+        assert legacy.strip().split()==['0','1','old','fixture-cipher']
+        print('PASS repeatable fourth-stage migration preserves previous model and ciphertext')
+        with ThreadingHTTPServer((HOST, 18493), Model) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            env = {k: v for k, v in os.environ.items() if not k.upper().startswith(
+                ('SPRING_', 'MALL_', 'AI_', 'REDIS_', 'MYSQL_', 'SERVER_', 'JAVA_TOOL_OPTIONS'))}
+            env.update(MYSQL_HOST=HOST, MYSQL_PORT='33481', MYSQL_USER='root', MYSQL_DB='mall',
+                       SPRING_DATASOURCE_PASSWORD='', SPRING_DATA_REDIS_PASSWORD='', REDIS_HOST=HOST,
+                       REDIS_PORT='15393', AI_API_KEY='test-only', AI_BASE_URL='http://127.0.0.1:18493',
+                       MALL_AI_REQUESTS_PER_MINUTE='8', AI_MODEL='mock', SERVER_PORT='18392', SERVER_ADDRESS=HOST,
+                       MALL_ADMIN_PASSWORD='isolated-' + secrets.token_hex(10), JWT_SECRET=secrets.token_hex(32),
+                       MALL_PAY_SECRET=secrets.token_hex(32), SPRING_PROFILES_ACTIVE='prod',
+                       MYSQL_PASSWORD='', REDIS_PASSWORD='', LOGGING_FILE_NAME=str(tmp / 'app.log'),
+                       MALL_ORDER_TIMEOUT_SECONDS='15', MALL_ORDER_SCAN_INTERVAL_MS='500')
+            launch('api', ['java', '-Dfile.encoding=UTF-8', '-jar', str(JAR)], 18392, env)
+            time.sleep(2)
+            sp.run([sys.executable, str(ROOT / 'tests/smoke.py')], env=env, check=True)
+            counts=sp.check_output(client + ['mall','-NBr','-e',
+                "SELECT (SELECT COUNT(*) FROM knowledge_document),(SELECT COUNT(*) FROM knowledge_chunk),"
+                "(SELECT COUNT(*) FROM knowledge_index),(SELECT COUNT(*) FROM knowledge_vector),(SELECT COUNT(*) FROM ai_chat_source)"],text=True)
+            assert counts.strip().split()==['0']*5
+            print('PASS cascading cleanup of knowledge files, chunks, indexes and vectors')
+            server.shutdown()
+    except Exception:
+        for file in tmp.glob('*.log'):
+            for line in file.read_text(encoding='utf8', errors='replace').splitlines():
+                if 'ERROR' in line or 'Caused by:' in line:
+                    print(line)
+        raise
+    finally:
+        for name, proc in reversed(list(processes.items())):
+            if proc.poll() is None:
+                if name == 'mysql':
+                    sp.run(['mysqladmin', '--no-defaults', '-h' + HOST, '-P33481', '-uroot', 'shutdown'], timeout=15)
+                else:
+                    proc.terminate()
+                proc.wait(timeout=20)
+
+
+if __name__ == '__main__':
+    sp.run([sys.executable, str(ROOT / 'tests/check_layers.py')], check=True)
+    if not JAR.is_file():
+        sys.exit('Build mall with mvn package first')
+    with tempfile.TemporaryDirectory(prefix='mall-test-') as directory:
+        run(Path(directory))

@@ -1,0 +1,59 @@
+server:
+  port: 8080
+  # SSE 流式响应需要，别让 Tomcat 过早断连
+  tomcat:
+    connection-timeout: 60s
+
+spring:
+  application:
+    name: mall
+
+  profiles:
+    active: dev
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 后台投影 Map 中保留可空字段；行锁查询每次从数据库读取。
+    call-setters-on-nulls: true
+    local-cache-scope: statement
+    # 不记录密码散列、收货信息和客服内容
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# ★ JWT 配置：生产环境必须用环境变量覆盖
+mall:
+  jwt:
+    secret: ${JWT_SECRET:mall-dev-secret-key-change-me-in-production-32bytes-min}
+    expire-seconds: 604800   # 7 天
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

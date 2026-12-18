@@ -1,0 +1,28 @@
+<template>
+  <nav class="ai-tabs" aria-label="AI 管理中心">
+    <router-link v-for="(title,key) in tabs" :key="key" :to="key==='home'?'/ai':'/ai?tab='+key"
+                 :aria-current="tab===key?'page':null">{{ title }}</router-link>
+  </nav>
+  <AiModels v-if="tab==='models'" />
+  <AiPrompt v-else-if="tab==='prompt'" />
+  <AiKnowledge v-else-if="tab==='knowledge'" />
+  <AiReports v-else :key="tab" :detail="tab==='calls'" />
+</template>
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import AiModels from './AiModels.vue'
+import AiPrompt from './AiPrompt.vue'
+import AiKnowledge from './AiKnowledge.vue'
+import AiReports from './AiReports.vue'
+const route=useRoute()
+const tabs={home:'AI 工作台',models:'模型管理',prompt:'提示词管理',knowledge:'知识库管理',calls:'调用记录'}
+const tab=computed(()=>Object.hasOwn(tabs,route.query.tab)?route.query.tab:'home')
+</script>
+<style scoped>
+.ai-tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:18px }
+.ai-tabs a { padding:10px 16px; border-radius:10px; color:var(--muted); font-weight:550 }
+.ai-tabs a:hover { color:var(--accent); background:var(--tint) }
+.ai-tabs a[aria-current] { color:white; background:var(--accent) }
+@media(max-width:520px){.ai-tabs { display:grid; grid-template-columns:1fr 1fr; text-align:center }}
+</style>

@@ -1,0 +1,12 @@
+*
+!deploy/
+!deploy/nginx.conf
+!mall-shop/
+!mall-admin/
+!mall-shop/**
+!mall-admin/**
+**/node_modules/
+**/dist/
+**/.env*
+**/.idea/
+**/.git/

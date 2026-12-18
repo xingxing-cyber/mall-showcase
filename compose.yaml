@@ -1,0 +1,81 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_DATABASE: mall
+      MYSQL_USER: mall_app
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+    volumes:
+      - mall-db:/var/lib/mysql
+      - ./mall/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-mall.sql:ro
+      - ./mall/src/main/resources/db/phase1.sql:/docker-entrypoint-initdb.d/02-phase1.sql:ro
+      - ./mall/src/main/resources/db/phase2a.sql:/docker-entrypoint-initdb.d/03-phase2a.sql:ro
+      - ./mall/src/main/resources/db/phase2b.sql:/docker-entrypoint-initdb.d/04-phase2b.sql:ro
+      - ./mall/src/main/resources/db/phase3a.sql:/docker-entrypoint-initdb.d/05-phase3a.sql:ro
+      - ./mall/src/main/resources/db/phase3b.sql:/docker-entrypoint-initdb.d/06-phase3b.sql:ro
+      - ./mall/src/main/resources/db/phase4a.sql:/docker-entrypoint-initdb.d/07-phase4a.sql:ro
+      - ./mall/src/main/resources/db/phase4b1.sql:/docker-entrypoint-initdb.d/08-phase4b1.sql:ro
+      - ./mall/src/main/resources/db/phase4b2.sql:/docker-entrypoint-initdb.d/09-phase4b2.sql:ro
+      - ./mall/src/main/resources/db/phase4b3.sql:/docker-entrypoint-initdb.d/10-phase4b3.sql:ro
+      - ./mall/src/main/resources/db/phase4b5.sql:/docker-entrypoint-initdb.d/11-phase4b5.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -umall_app mall -e 'SELECT 1 FROM category LIMIT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 20s
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - mall-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    build: ./mall
+    restart: unless-stopped
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      MYSQL_HOST: mysql
+      MYSQL_USER: mall_app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      MALL_PAY_SECRET: ${MALL_PAY_SECRET:?Set MALL_PAY_SECRET}
+      MALL_ADMIN_PASSWORD: ${MALL_ADMIN_PASSWORD:?Set MALL_ADMIN_PASSWORD}
+      MALL_AI_SETTINGS_SECRET: ${MALL_AI_SETTINGS_SECRET:-}
+      AI_API_KEY: ${AI_API_KEY:-disabled}
+      AI_BASE_URL: ${AI_BASE_URL:-https://unconfigured.invalid}
+      AI_MODEL: ${AI_MODEL:-deepseek-v4.1-flash}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8088}:80"
+volumes:
+  mall-db:
+  mall-redis:

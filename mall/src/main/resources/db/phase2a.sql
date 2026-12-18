@@ -1,0 +1,23 @@
+-- 第二阶段 A：仅创建新表，升级已有商城时先执行 phase1.sql。
+CREATE TABLE IF NOT EXISTS home_banner (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY, spu_id BIGINT NOT NULL,
+  title VARCHAR(60) NOT NULL, subtitle VARCHAR(100) NOT NULL, image VARCHAR(255) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0, enabled TINYINT NOT NULL DEFAULT 1,
+  KEY placement (enabled,sort_order,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS shop_message (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY, recipient BIGINT NULL COMMENT 'NULL 为所有买家可见的公告',
+  kind VARCHAR(16) NOT NULL, title VARCHAR(80) NOT NULL, body VARCHAR(1000) NOT NULL,
+  order_no VARCHAR(32), created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, withdrawn DATETIME NULL,
+  KEY inbox (recipient,withdrawn,id), KEY notices (kind,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS message_read (
+  user_id BIGINT NOT NULL, message_id BIGINT NOT NULL, read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id,message_id)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS operation_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY, actor_id BIGINT NOT NULL, actor VARCHAR(50) NOT NULL,
+  module VARCHAR(24) NOT NULL, action VARCHAR(40) NOT NULL, target VARCHAR(100) NOT NULL,
+  created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY module_history (module,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

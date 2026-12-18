@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 500">
+  <defs>
+    <linearGradient id="back" x1=".2" x2=".73" y2="1"><stop stop-color="#eeeeff"/><stop offset=".28" stop-color="#d7d7ea"/><stop offset=".58" stop-color="#b0b1ca"/><stop offset="1" stop-color="#8385a0"/></linearGradient>
+    <linearGradient id="metal" x1=".2" x2=".24" y2="1"><stop stop-color="#676a83"/><stop offset=".05" stop-color="#f2f3ff"/><stop offset=".14" stop-color="#696a81"/><stop offset=".52" stop-color="#343442"/><stop offset=".83" stop-color="#babacc"/><stop offset=".96" stop-color="#efefff"/><stop offset="1" stop-color="#5b5c71"/></linearGradient>
+    <radialGradient id="glass" cx=".3" cy=".22"><stop stop-color="#56699b"/><stop offset=".32" stop-color="#242539"/><stop offset="1" stop-color="#080916"/></radialGradient>
+    <radialGradient id="purple" cx=".2" cy=".6" r=".78"><stop stop-color="#1a143b"/><stop offset=".4" stop-color="#4e3fc1"/><stop offset=".69" stop-color="#9986fe"/><stop offset=".92" stop-color="#e7dfff"/><stop offset="1" stop-color="#ad94f3"/></radialGradient>
+    <radialGradient id="blue" cx=".75" cy=".4" r=".85"><stop stop-color="#120934"/><stop offset=".52" stop-color="#4231a1"/><stop offset=".77" stop-color="#908afa"/><stop offset="1" stop-color="#c7dcff"/></radialGradient>
+    <g id="lens">
+      <circle r="24" fill="#838298"/><circle cy="-2" r="23.5" fill="url(#metal)"/><circle cy="-2" r="20" fill="#0d0d15"/>
+      <circle cy="-2" r="15" fill="url(#glass)" stroke="#252732"/><circle cy="-2" r="9" fill="url(#glass)"/><circle cx="3" cy="-5" r="2" fill="#827ec4" opacity=".6"/>
+    </g>
+    <clipPath id="screen"><rect x="8" y="7" width="183" height="381" rx="28"/></clipPath>
+    <filter id="blur" x="-50%" y="-300%" width="200%" height="700%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <ellipse cx="284" cy="462" rx="167" ry="8" opacity=".27" fill="#372c68" filter="url(#blur)"/>
+  <g transform="translate(79 65) rotate(-10 100 190)">
+    <rect width="201" height="389" rx="36" fill="url(#metal)" stroke="#696980"/>
+    <rect x="5" y="2" width="194" height="384" rx="34" fill="url(#back)" stroke="#e0e0ef" stroke-width="2"/>
+    <rect x="16" y="14" width="112" height="114" rx="30" fill="url(#back)" stroke="#f5f5ff" stroke-width="2"/>
+    <use href="#lens" x="45" y="46"/><use href="#lens" x="45" y="100"/><use href="#lens" x="98" y="73"/>
+    <circle cx="96" cy="34" r="11" fill="#fff8e5" stroke="#c4c1ca"/><circle cx="96" cy="109" r="9" fill="#292a38"/>
+    <path d="M-1 102v32m0 10v36" stroke="#74768c" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(252 42) rotate(11 100 195)">
+    <rect x="-6" width="207" height="396" rx="37" fill="url(#metal)" stroke="#5e5f75" stroke-width="1.5"/>
+    <path d="M-7 97v22m0 20v36m0 13v36m209 -63v56" stroke="#686980" stroke-width="4" stroke-linecap="round"/>
+    <rect width="199" height="395" rx="35" fill="#09080e" stroke="#a7a8bb" stroke-width="2"/>
+    <g clip-path="url(#screen)">
+      <path d="M0 0H200V400H0Z" fill="#0a061e"/>
+      <ellipse cx="41" cy="75" rx="188" ry="134" fill="url(#purple)" transform="rotate(-30 41 75)"/>
+      <ellipse cx="185" cy="312" rx="186" ry="154" fill="url(#blue)" transform="rotate(-35 185 312)"/>
+      <ellipse cx="148" cy="-83" rx="181" ry="200" fill="url(#blue)"/>
+      <ellipse cx="163" cy="372" rx="195" ry="111" fill="url(#purple)" transform="rotate(-37 163 372)"/>
+    </g>
+    <rect x="69" y="15" width="61" height="17" rx="9" fill="#080810"/><circle cx="119" cy="23" r="4" fill="url(#glass)"/>
+  </g>
+</svg>
