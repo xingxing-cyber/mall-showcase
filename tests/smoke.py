@@ -88,6 +88,7 @@ api('admin/products',ops)
 api('admin/staff',ops,code=403)
 api('admin/ai-settings',ops,code=403)
 api('admin/agents',ops,code=403)
+api('admin/agents/tools/test',ops,{},code=403)
 api('admin/knowledge',ops,code=403)
 api('admin/knowledge/rag',ops,code=403)
 api('admin/knowledge/rag/logs',ops,code=403)
@@ -917,6 +918,83 @@ def knowledge_search():
 knowledge_search()
 
 
+def agent_tools(center):
+    endpoint='admin/agents/tools/test'
+    api(endpoint,user,{},code=403)
+    api(endpoint,data={},code=401)
+    tools={tool['key']:tool for tool in center['tools']}
+    assert set(tools)=={'searchProducts','getProductDetail','checkStock','compareProducts','getAvailableCoupons','calculateOrderPrice'}
+    for t in tools.values():
+        schema=t['inputSchema']
+        assert schema['type']=='object' and schema['properties'] and 'userId' not in schema['properties']
+    schema=tools['calculateOrderPrice']['inputSchema']
+    assert schema['required']==['items'] and schema['properties']['items']['items']['type']=='object',schema
+    assert tools['searchProducts']['inputSchema']['required']==['keyword'],tools['searchProducts']
+    def run(tool,code=0,**args):
+        r=api(endpoint,admin,dict(tool=tool,arguments=args))
+        assert r['tool']==tool and r['elapsedMs']>=0 and r['success']==(code==0) and r['code']==code,r
+        if code: assert r['message'] and not r.get('output')
+        return r.get('output')
+    run('deleteOrder',1003)
+    run('searchProducts',1001,keyword=' ')
+    run('searchProducts',1001,keyword=42)
+    run('searchProducts',1001,keyword='耳机',maxPrice=1.234)
+    assert run('searchProducts',keyword='耳机',maxPrice=498)==[]
+    laptop=run('searchProducts',keyword='笔记本',maxPrice=6000)[0]
+    assert laptop['spuId']==3 and laptop['minPrice']==5999 and len(laptop['variants'])==1
+    a=laptop['variants'][0]['skuId']
+    phone=run('getProductDetail',spuId=2)
+    b=phone['variants'][0]['skuId']
+    assert phone['name']=='无线降噪耳机' and phone['variants'][0]['price']==499
+    assert run('checkStock',skuId=a)['enough'] and not run('checkStock',skuId=a,quantity=31)['enough']
+    for args in [dict(skuId=a,userId=1),dict(skuId='5'),dict(skuId=a,quantity=1.2),dict(skuId=a,quantity=0)]:
+        run('checkStock',1001,**args)
+    run('checkStock',3003,skuId=999999)
+    run('compareProducts',1001,skuIds=[b,b])
+    run('compareProducts',1001,skuIds=[a])
+    comparison=run('compareProducts',skuIds=[a,b])
+    assert [v['variant']['skuId'] for v in comparison]==[a,b] and comparison[0]['aboveLowest']==5500
+    price='calculateOrderPrice'
+    items=[dict(skuId=a,quantity=1),dict(skuId=b,quantity=1)]
+    for bad in [[],[None],[items[0]]*2,[dict(items[0],price=1)],[dict(skuId=a)],[dict(skuId=a,quantity=100)]]:
+        run(price,1001,items=bad)
+    run(price,1001,items=items,userId=buyer['id'])
+    run(price,1001,items=items,budget=-1)
+    run(price,5002,items=[dict(skuId=a,quantity=31)])
+    api('admin/products/status',admin,dict(ids=[3],status=0),'PUT')
+    try:
+        run('getProductDetail',3001,spuId=3)
+        run('checkStock',3003,skuId=a)
+        run('compareProducts',3003,skuIds=[a,b])
+        run(price,3002,items=items)
+        assert not run('searchProducts',keyword='笔记本')
+    finally: api('admin/products/status',admin,dict(ids=[3],status=1),'PUT')
+    original=api('store')
+    try:
+        api('admin/store',admin,dict(original,freight=6),'PUT')
+        q=run(price,items=items,budget=6500)
+        assert q['totalAmount']==6498 and q['payAmount']==6504 and q['overBudget']==4 and not q['withinBudget'],q
+        assert run(price,items=items,budget=6504)['withinBudget']
+        api('admin/store',admin,dict(original,freight=0),'PUT')
+        q=run(price,items=items,budget=6500)
+        assert q['payAmount']==6498 and q['withinBudget'] and q['overBudget']==0
+    finally: api('admin/store',admin,original,'PUT')
+    own=publish(title='导购试算券',threshold=6000)
+    api(f'coupons/{own}/claim',admin,{})
+    api('benefits/check-in',admin,{})
+    def snapshot(): return [api(path,admin) for path in ['benefits','cart','products/3','coupons?mine=true']]
+    state=snapshot()
+    assert run('getAvailableCoupons',items=[items[1]])['count']==0
+    coupons=run('getAvailableCoupons',items=items)
+    assert coupons['count']==1 and coupons['coupons'][0]['id']==own and coupons['coupons'][0]['saving']==100
+    run(price,1001,items=items,couponId=percent)
+    run(price,1001,items=items,points=11)
+    q=run(price,items=items,couponId=own,points=10)
+    assert q['payAmount']==6397.90 and q['couponDiscount']==100 and q['pointsDiscount']==.1
+    assert not {'balance','userId','coupons'}.intersection(q) and state==snapshot()
+    print('PASS six tools, typed schemas, SKU visibility, stock, 6504 vs 6498, owned benefits and read-only previews')
+
+
 def agent_center(index_id, embedding_id):
     root='admin/agents'
     api(root,code=401)
@@ -924,6 +1002,7 @@ def agent_center(index_id, embedding_id):
     api(root,user,{},code=403)
     center=api(root,admin)
     assert center['agents']==[] and center['knowledge']['indexId']==index_id
+    agent_tools(center)
     assert not any(k in str(center) for k in ('encryptedKey','endpoint','apiKey','mock-managed'))
     assert not any(m['ref'].startswith(str(embedding_id)+':') for m in center['models'])
     calls=settings+'/calls?knowledge=true'
@@ -934,6 +1013,11 @@ def agent_center(index_id, embedding_id):
     for bad in [dict(name=' '),dict(avatar='bad'),dict(maxSteps=13),dict(timeoutSeconds=0),dict(maxTokens=32769),
                 dict(modelRef='unknown'),dict(indexId=index_id+123),dict(tools=['refund']),dict(tools=['searchProducts']*2)]:
         api(root,admin,dict(config,**bad),code=1001)
+    all_tools=dict(config,tools=[t['key'] for t in center['tools']])
+    quote_call=dict(tool='calculateOrderPrice',arguments=dict(items=[dict(skuId=5,quantity=1)],budget=5999))
+    check=api(root+'/preview',admin,dict(config=all_tools,call=quote_call))['execution']
+    assert check['success'] and check['output']['withinBudget'] and check['output']['payAmount']==5999
+    api(root+'/preview',admin,dict(config=all_tools,call=quote_call,keyword='耳机'),code=1001)
     path=root+'/'+str(api(root,admin,dict(config,modelRef=None)))
     def read(): return api(root,admin)['agents'][0]
     def change(rev): return dict(revision=rev)
@@ -955,14 +1039,21 @@ def agent_center(index_id, embedding_id):
     api(path,admin,dict(revision=4,config=second),'PUT')
     assert read()['changed'] and read()['publishedName']=='导购'
     assert api(path+'/debug',admin,debug(1))['config']==config
+    search_call=dict(tool='searchProducts',arguments=dict(keyword='耳机'))
+    allowed=api(path+'/debug',admin,dict(version=1,call=search_call))['execution']
+    assert allowed['success'] and allowed['output'][0]['spuId']==2
+    assert api(root+'/preview',admin,dict(config=second,call=search_call))['execution']['code']==1003
+    assert api(path+'/debug',admin,dict(version=1,call=dict(tool='checkStock',arguments=dict(skuId=1))))['execution']['code']==1003
     api(path+'/publish',admin,change(5))
     api(path+'/publish',admin,change(6),code=1001)
     api(path+'/debug',admin,debug(1),code=1001)
     api(path+'/debug',admin,debug(2),code=1001)
+    assert api(path+'/debug',admin,dict(version=2,call=search_call,config=config))['execution']['code']==1003
     assert api(path+'/debug',admin,dict(version=2))['config']==second
     api(path+'/rollback/1',admin,change(6))
     assert read()['draft']==second and read()['changed'] and read()['published']==3
     assert api(path+'/debug',admin,debug(3))['config']==config
+    assert api(path+'/debug',admin,dict(version=3,call=search_call))['execution']['success']
     versions=api(path+'/versions',admin)
     assert [v['version'] for v in versions]==[3,2,1] and versions[0]['restoredFrom']==1
     assert api(path+'/versions?before=2',admin)==versions[2:]

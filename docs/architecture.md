@@ -75,6 +75,10 @@ flowchart TD
 
 [管理端](../mall-admin/src/agent/AiAgents.vue) → `AgentController` → `AgentService` → `AgentMapper`。`AgentBindings` 从现有模型和知识服务筛选可用引用，`AgentService` 在事务里维护草稿、发布快照与操作日志。调试入口仅执行本地只读查询，和买家端 `ChatService` 相互独立。见[版本生命周期、校验规则和演示](agents.md)。
 
+## 只读工具注册表（C2）
+
+[工具调试入口](../mall/src/main/java/com/yourname/mall/module/agent/service/AgentDebugService.java) 用当前登录身份和当前请求的授权范围调用 [ToolRegistry](../mall/src/main/java/com/yourname/mall/module/agent/service/ToolRegistry.java)。注册表从 Spring 收集类型化工具 Bean，生成输入描述，校验参数，开启只读事务并返回耗时和执行结果。[工具中心](tools.md) 可手动串联搜索、选品、查券与组合试算，不需要模型。未改变上述买家聊天的工具集合。
+
 ## 下一步：将配置接入执行器（尚未实现）
 
 ```mermaid
@@ -90,4 +94,4 @@ flowchart LR
   engine --> events[脱敏步骤事件和任务状态]
 ```
 
-先实现商品查询和价格试算两个只读步骤。模型可以提出调用请求，但身份、价格、库存、会员权益和授权均由 Java 服务确定。只记录动作、结果摘要、耗时和错误类别，不存模型内部推理过程。不在执行器中复制计价规则，不让模型生成任意 SQL、任意地址或类名交给服务端执行。
+下一步让执行器调用现有商品查询和价格试算工具。模型可以提出调用请求，但身份、价格、库存、会员权益和授权均由 Java 服务确定。只记录动作、结果摘要、耗时和错误类别，不存模型内部推理过程。不在执行器中复制计价规则，不让模型生成任意 SQL、任意地址或类名交给服务端执行。

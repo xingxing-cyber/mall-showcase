@@ -166,9 +166,31 @@ public class OrderService {
         return benefits.preview(userId,basket(userId,dto,false).total,dto,store.current().freight());
     }
 
+    public record SelectionItem(long skuId, String name, String skuName, int quantity,
+                                BigDecimal unitPrice, BigDecimal subtotal) {}
+    public record SelectionQuote(List<SelectionItem> items, BenefitService.Quote price) {}
+
+    /** 只读选品试算。与下单共用商品快照和权益算法，但不写购物车、不锁库存、不占用券。 */
+    @Transactional(readOnly=true)
+    public SelectionQuote quoteSelection(long userId, List<Line> lines, Long couponId, Long points) {
+        if (lines.isEmpty() || lines.size()>10 || lines.stream().anyMatch(l -> l.skuId==null || l.skuId<1
+                || l.quantity==null || l.quantity<1 || l.quantity>99)
+                || lines.stream().map(Line::skuId).distinct().count()!=lines.size())
+            throw BusinessException.of(ResultCode.PARAM_ERROR,"请选择 1 至 10 个不同规格，每种 1 至 99 件");
+        var basket = basket(lines,false,true);
+        var dto = new OrderCreateDTO();
+        dto.setCouponId(couponId);
+        dto.setPoints(points);
+        var price = benefits.preview(userId,basket.total,dto,store.current().freight());
+        return new SelectionQuote(basket.items.stream().map(i -> new SelectionItem(i.getSkuId(),i.getProductName(),
+                i.getSkuName(),i.getQuantity(),i.getPrice(),i.getTotalPrice())).toList(),price);
+    }
+
     private Basket basket(Long userId, OrderCreateDTO dto, boolean lock) {
-        // 组装待结算商品（购物车 / 立即购买）
-        List<Line> lines = resolveLines(userId, dto, lock);
+        return basket(resolveLines(userId,dto,lock),lock,false);
+    }
+
+    private Basket basket(List<Line> lines, boolean lock, boolean selection) {
         if (lines.isEmpty()) {
             throw BusinessException.of(ResultCode.CART_EMPTY, "没有可结算的商品");
         }
@@ -183,7 +205,9 @@ public class OrderService {
         }
         List<Long> spuIds = skuMap.values().stream().map(ProductSku::getSpuId).distinct().toList();
         Map<Long, ProductSpu> spuMap = spuMapper.selectList(Wrappers.<ProductSpu>lambdaQuery()
-                .in(ProductSpu::getId,spuIds).orderByAsc(ProductSpu::getId).last(lock,"FOR SHARE")).stream()
+                .in(ProductSpu::getId,spuIds)
+                .inSql(selection,ProductSpu::getCategoryId,"SELECT id FROM category WHERE deleted=0")
+                .orderByAsc(ProductSpu::getId).last(lock,"FOR SHARE")).stream()
                 .collect(Collectors.toMap(ProductSpu::getId, Function.identity()));
 
         // 商品原价与快照。折扣只在订单层计算，不改写规格单价。
@@ -200,6 +224,9 @@ public class OrderService {
                 throw BusinessException.of(ResultCode.PRODUCT_OFF_SHELF,
                         "商品「" + (spu == null ? "未知" : spu.getName()) + "」已下架");
             }
+
+            if (selection && sku.getStock()<line.quantity)
+                throw BusinessException.of(ResultCode.STOCK_NOT_ENOUGH,"规格 #"+line.skuId+" 库存不足，请减少数量或更换规格");
 
             OrderItem item = new OrderItem();
             item.setSpuId(spu.getId());
@@ -274,7 +301,7 @@ public class OrderService {
     }
 
     /** 结算行（SKU + 数量） */
-    private record Line(Long skuId, Integer quantity) {
+    public record Line(Long skuId, Integer quantity) {
     }
 
     // ============================================================

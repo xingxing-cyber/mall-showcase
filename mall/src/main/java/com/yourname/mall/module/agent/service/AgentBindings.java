@@ -20,8 +20,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class AgentBindings {
-    static final String SEARCH = "searchProducts";
-    static final List<Tool> TOOLS = List.of(new Tool(SEARCH,"商品搜索","按关键词查询在售商品、规格、价格和库存"));
+    private final ToolRegistry tools;
     private final ModelSettings models;
     private final RagService rag;
     private final KnowledgeIndexService indexes;
@@ -50,10 +49,10 @@ public class AgentBindings {
     Options options() {
         var available = models.catalog().profiles().stream()
                 .filter(p -> p.kind()==ModelSettings.Kind.CHAT && p.enabled()).map(this::model).toList();
-        return new Options(available,publishedKnowledge());
+        return new Options(available,publishedKnowledge(),tools.catalog());
     }
 
-    record Options(List<Model> models, Knowledge knowledge) {
+    record Options(List<Model> models, Knowledge knowledge, List<Tool> tools) {
         List<String> problems(AgentConfig config, boolean draft) {
             var issues = new ArrayList<String>();
             if (config.modelRef()==null) {
@@ -64,7 +63,7 @@ public class AgentBindings {
             if (config.indexId()!=null && (knowledge==null || knowledge.indexId()!=config.indexId()))
                 issues.add("知识索引未公开或已失效，请重新绑定或移除");
             if (new HashSet<>(config.tools()).size()!=config.tools().size()
-                    || config.tools().stream().anyMatch(key -> TOOLS.stream().noneMatch(t -> t.key().equals(key))))
+                    || config.tools().stream().anyMatch(key -> tools.stream().noneMatch(t -> t.key().equals(key))))
                 issues.add("工具不在允许列表中或重复授权");
             return issues;
         }

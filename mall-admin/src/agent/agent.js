@@ -9,7 +9,7 @@ export function newDraft(center, template = '') {
   if (template === 'shop') {
     Object.assign(draft, {name:'小优 · 智能导购',description:'了解预算和使用场景，推荐有货的商品。',
       prompt:'你是商城导购。先了解用途、预算和偏好。推荐前必须查询在售商品，只根据查询结果说明规格、价格与库存。没有匹配时直接说明，不虚构优惠或承诺到货时间。',
-      tools:center.tools.some(t => t.key === 'searchProducts') ? ['searchProducts'] : []})
+      tools:center.tools.filter(t => ['searchProducts','getProductDetail','checkStock','compareProducts','getAvailableCoupons','calculateOrderPrice'].includes(t.key)).map(t=>t.key)})
   } else if (template === 'support') {
     Object.assign(draft, {name:'小优 · 售后客服',avatar:'support',description:'根据已公开的商城规则解答退款、退货问题。',
       prompt:'你是商城售后客服。只依据已公开的商城资料解释售后政策。资料不足时请用户向商家核实，不承诺退款结果，不索取账号或验证码。',

@@ -7,6 +7,7 @@
         <p>在这里配置角色、发布版本和调试工具。启用仅开放后台调试，不会替换买家端客服。</p></div>
       <div class="actions">
         <el-button :icon="Refresh" circle aria-label="刷新智能体" :disabled="busy" @click="load" />
+        <el-button :disabled="busy" @click="workbench=true">工具中心 · {{ center.tools.length }}</el-button>
         <el-button type="primary" :icon="Plus" :disabled="busy" @click="edit()">新建智能体</el-button>
       </div>
     </header>
@@ -42,6 +43,9 @@
         </footer>
       </article>
     </div>
+    <el-drawer v-model="workbench" title="工具中心 · 独立调试" size="min(840px,100%)" destroy-on-close>
+      <ToolRunner :tools="center.tools" />
+    </el-drawer>
     <AgentEditor v-if="editor" :center="center" :entry="editor" @close="editor=null" @saved="editor=null;load()" />
     <AgentHistory v-if="history" :row="history" :center="center" :busy="busy" @close="history=null" @rollback="rollback" />
     <AgentDebug v-if="debug" :row="debug" :center="center" @close="debug=null" />
@@ -53,11 +57,13 @@ import { ElMessage } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { api, confirm } from '../api'
 import { avatars, url, newDraft, modelLabel, knowledgeLabel, status } from './agent'
+import ToolRunner from './ToolRunner.vue'
 import AgentEditor from './AgentEditor.vue'
 import AgentDebug from './AgentDebug.vue'
 import AgentHistory from './AgentHistory.vue'
 
 const center=ref(null), loading=ref(true), busy=ref(false)
+const workbench=ref(false)
 const editor=ref(null), history=ref(null), debug=ref(null)
 async function load(){
   loading.value=true

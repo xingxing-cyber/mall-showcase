@@ -19,6 +19,6 @@ public record AgentConfig(
     public record Edit(@Positive long revision, @Valid @NotNull AgentConfig config) {}
     public record Change(@Positive long revision) {}
     public record Switch(@Positive long revision, @NotNull Boolean enabled) {}
-    public record Preview(@Valid @NotNull AgentConfig config, @Size(max=80) String keyword) {}
-    public record Debug(@Positive int version, @Size(max=80) String keyword) {}
+    public record Preview(@Valid @NotNull AgentConfig config, @Size(max=80) String keyword, @Valid ToolCall call) {}
+    public record Debug(@Positive int version, @Size(max=80) String keyword, @Valid ToolCall call) {}
 }

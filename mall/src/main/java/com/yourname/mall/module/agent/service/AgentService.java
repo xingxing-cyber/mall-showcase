@@ -10,8 +10,6 @@ import com.yourname.mall.module.agent.mapper.AgentMapper;
 import com.yourname.mall.module.agent.mapper.AgentMapper.Row;
 import com.yourname.mall.module.agent.vo.AgentCenter;
 import com.yourname.mall.module.agent.vo.AgentCenter.*;
-import com.yourname.mall.module.ai.mapper.ShoppingMapper;
-import com.yourname.mall.module.ai.service.ShoppingTools;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +23,6 @@ public class AgentService {
     private final AgentBindings bindings;
     private final OperationLog logs;
     private final ObjectMapper json;
-    private final ShoppingMapper products;
 
     private static BusinessException invalid(String message) {
         return BusinessException.of(ResultCode.PARAM_ERROR,message);
@@ -62,7 +59,7 @@ public class AgentService {
                     active==null ? null : active.name(), !draft.equals(active),
                     active==null ? List.of() : options.problems(active,false));
         }).toList();
-        return new AgentCenter(options.models(),options.knowledge(),AgentBindings.TOOLS,items);
+        return new AgentCenter(options.models(),options.knowledge(),options.tools(),items);
     }
 
     @Transactional(readOnly=true)
@@ -124,27 +121,17 @@ public class AgentService {
         logs.record("智能体","删除智能体","#"+id);
     }
 
-    public record DebugResult(int version, AgentConfig config, List<ShoppingTools.Product> products) {}
-
     @Transactional(readOnly=true)
-    public DebugResult preview(AgentConfig.Preview input) {
-        return check(0,input.config(),input.keyword());
+    public AgentConfig preview(AgentConfig config) {
+        bindings.options().require(config,false);
+        return config;
     }
 
     @Transactional(readOnly=true)
-    public DebugResult debug(long id, AgentConfig.Debug input) {
+    public AgentConfig published(long id, int version) {
         var row = existing(mapper.find(id));
         if (!row.enabled()) throw invalid("智能体未启用");
-        if (row.published()!=input.version()) throw invalid("发布版本已变化，请刷新后重试");
-        return check(row.published(),decode(row.active()),input.keyword());
-    }
-
-    // 本地调试：一次请求只使用一个配置快照，不调用模型，也不执行任意客户端提供的工具名。
-    private DebugResult check(int version, AgentConfig config, String keyword) {
-        bindings.options().require(config,false);
-        if (keyword==null || keyword.isBlank()) return new DebugResult(version,config,List.of());
-        if (!config.tools().contains(AgentBindings.SEARCH)) throw invalid("该版本未授权商品搜索");
-        var results = new ShoppingTools(products,json).searchProducts(keyword,null);
-        return new DebugResult(version,config,results);
+        if (row.published()!=version) throw invalid("发布版本已变化，请刷新后重试");
+        return preview(decode(row.active()));
     }
 }

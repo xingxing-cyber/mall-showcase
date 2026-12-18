@@ -30,17 +30,19 @@
       </el-form-item>
       <el-alert v-if="staleModel || staleIndex" type="warning" :closable="false" title="原绑定已失效，请重新选择或清除后再保存。" />
       <h3>工具权限</h3>
-      <el-checkbox-group v-model="form.tools">
-        <el-checkbox v-for="tool in center.tools" :key="tool.key" :value="tool.key">{{ tool.label }} · 只读</el-checkbox>
+      <el-checkbox-group v-model="form.tools" class="tool-grid">
+        <el-checkbox v-for="tool in center.tools" :key="tool.key" :value="tool.key" border>
+          {{ tool.label }}<small>{{ tool.description }}</small>
+        </el-checkbox>
       </el-checkbox-group>
-      <small>不授权则无法在调试中使用该工具。</small>
+      <small>工具均为只读。优惠券和试算使用当前登录账号，不可指定其他买家。</small>
       <h3>执行上限</h3>
       <div class="limits">
         <el-form-item v-for="field in limits" :key="field.key" :label="field.label">
           <el-input-number v-model="form[field.key]" :min="1" :max="field.max" :precision="0" controls-position="right" />
         </el-form-item>
       </div>
-      <small>当前仅保存参数，后续接入执行引擎后生效。调试只做本地检查和单次商品查询。</small>
+      <small>当前仅保存参数，后续接入执行引擎后生效。调试只做本地检查和单次工具调用。</small>
     </el-form>
     <template #footer>
       <div class="buttons">
@@ -88,6 +90,9 @@ async function save(){
 }
 </script>
 <style scoped>
+.tool-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px }
+.tool-grid .el-checkbox { margin:0; height:auto; padding:12px; align-items:baseline; white-space:normal; border-radius:10px }
+.tool-grid .is-checked { background:var(--tint) }
 .basic,.limits { display:grid; gap:12px; grid-template-columns:auto 1fr }
 .avatars,.buttons { display:flex; gap:6px; flex-wrap:wrap }
 .buttons { justify-content:flex-end }

@@ -2,6 +2,8 @@ package com.yourname.mall.module.agent.controller;
 
 import com.yourname.mall.common.result.Result;
 import com.yourname.mall.module.agent.dto.AgentConfig;
+import com.yourname.mall.module.agent.dto.ToolCall;
+import com.yourname.mall.module.agent.service.AgentDebugService;
 import com.yourname.mall.module.agent.service.AgentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +14,12 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/agents")
 public class AgentController {
     private final AgentService agents;
+    private final AgentDebugService debug;
+
+    @PostMapping("/tools/test")
+    public Result<?> test(@Valid @RequestBody ToolCall call) {
+        return Result.success(debug.standalone(call));
+    }
 
     @GetMapping
     public Result<?> center() { return Result.success(agents.center()); }
@@ -59,11 +67,11 @@ public class AgentController {
 
     @PostMapping("/preview")
     public Result<?> preview(@Valid @RequestBody AgentConfig.Preview input) {
-        return Result.success(agents.preview(input));
+        return Result.success(debug.preview(input));
     }
 
     @PostMapping("/{id}/debug")
     public Result<?> debug(@PathVariable long id, @Valid @RequestBody AgentConfig.Debug input) {
-        return Result.success(agents.debug(id,input));
+        return Result.success(debug.published(id,input));
     }
 }
