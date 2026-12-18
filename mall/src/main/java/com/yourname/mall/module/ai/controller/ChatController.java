@@ -6,6 +6,7 @@ import com.yourname.mall.module.ai.dto.Question;
 import com.yourname.mall.module.ai.dto.ChatFeedback;
 import com.yourname.mall.module.ai.service.ChatHistory;
 import com.yourname.mall.module.ai.service.ChatService;
+import com.yourname.mall.module.agent.service.AgentService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,10 @@ import java.util.*;
 public class ChatController {
     private final ChatService service;
     private final ChatHistory history;
+    private final AgentService agents;
+
+    @GetMapping("/guides")
+    public Result<?> guides() { return Result.success(agents.guides()); }
 
     @GetMapping("/sessions")
     public Result<?> sessions() { return Result.success(history.sessions(UserContext.requireUserId())); }
@@ -58,8 +63,8 @@ public class ChatController {
 
     @PostMapping("/chat/stream")
     public SseEmitter stream(@RequestBody @Valid Question input) {
-        var turn = service.prepare(input);
         SseEmitter out = new SseEmitter(135000L);
+        var turn = service.prepare(input,step -> send(out,"step",step));
         var task = turn.responses().subscribeOn(Schedulers.boundedElastic()).subscribe(
             text -> send(out,"delta",text), error -> {
                 log.warn("流式客服中断: {}",error.getClass().getSimpleName());

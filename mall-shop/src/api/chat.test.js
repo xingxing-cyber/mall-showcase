@@ -55,3 +55,28 @@ test('only committed server metadata supplies cards and feedback IDs', async t =
   assert.equal(await run(),'abc')
   assert.deepEqual(meta,{messageId:7,products})
 })
+
+test('guide progress is live, but only a matching completed release can supply a trace', async t => {
+  const chunk = (name,value) => `event:${name}\ndata:${JSON.stringify({value})}\n\n`
+  const guide={id:3,version:2}, step={number:1,label:'商品搜索',success:true,elapsedMs:5}
+  const trace={...guide,name:'导购',reason:'DONE',rounds:2,elapsedMs:90,steps:[step]}
+  const raw={...step,arguments:'hidden'}
+  let payload=chunk('step',{...raw,number:2})+chunk('step',raw)+chunk('step',raw)+
+    chunk('meta',{messageId:9,agent:{...trace,steps:[raw],prompt:'hidden'}})
+  t.mock.method(globalThis,'fetch',async () => new Response(payload,{headers:{'Content-Type':'text/event-stream'}}))
+  const progress=[]
+  let meta
+  const run=selected=>chatStream({guide:selected},'test',undefined,()=>{},undefined,m=>{meta=m},s=>progress.push(s))
+  await assert.rejects(run(guide), /回复中断/)
+  assert.deepEqual(progress,[step])
+  assert.equal(meta,undefined)
+  payload+=chunk('done','key')
+  await run(guide)
+  assert.deepEqual(meta,{messageId:9,agent:trace})
+  await run({...guide,version:1})
+  assert.deepEqual(meta,{messageId:9})
+  progress.length=0
+  await run(undefined)
+  assert.deepEqual(progress,[])
+  assert.deepEqual(meta,{messageId:9})
+})

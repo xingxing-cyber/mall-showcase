@@ -26,7 +26,7 @@ public interface ChatCardMapper {
         FROM ai_chat_message m JOIN ai_chat_card a ON a.message_id=m.id
         JOIN product_sku s ON s.id=a.sku_id JOIN product_spu p ON p.id=s.spu_id
         JOIN category c ON c.id=p.category_id
-        WHERE m.session_id=#{session} AND m.role='assistant' AND p.status=1 AND p.deleted=0
+        WHERE m.session_id=#{session} AND m.role IN ('assistant','agent_assistant') AND p.status=1 AND p.deleted=0
           AND c.deleted=0 AND s.deleted=0 AND s.stock>0
         <if test="message!=null">AND m.id=#{message}</if>
         ORDER BY m.id,a.position_no

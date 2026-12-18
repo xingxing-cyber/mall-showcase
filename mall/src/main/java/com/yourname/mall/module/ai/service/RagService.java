@@ -54,6 +54,13 @@ public class RagService {
     private static final Pattern SHOPPING = Pattern.compile("推荐|价格|库存|有货|现货|多少钱|什么价|颜色|尺码|规格|款式|预算|元以[内下]|便宜|哪款|哪个好|买哪|有卖|商品详情|比较一下|性价比|有没有|有哪些|想买|想看看|帮我选|找一[款个]|卖不卖|卖什么|适合我");
     private static final Pattern GREETING = Pattern.compile("(?i)^(你好呀?|您好|在吗|谢谢你?|再见|好的?|嗯|hi|hello|ok)[!！。？?\\s]*$");
 
+    private static final Pattern POLICY_ONLY = Pattern.compile("售后|退款|退货|寄回|不喜欢|保价|价保|保修|发票|订单|物流|收货|运费谁|怎么收|如何收|运费规则|积分规则|退换");
+    private static final Pattern SELECTION = Pattern.compile("预算|搭配|试算|算上|组合|加上|算一下|算下|实付|总价|到手|可用.{0,3}券|有.{0,3}优惠券|推荐|帮我选|帮我挑|[0-9]元");
+
+    boolean guidePolicy(String question) {
+        return POLICY_ONLY.matcher(question).find() || (RagPlan.isPolicy(question) && !SELECTION.matcher(question).find());
+    }
+
     boolean generalRule(String question, OrderInquiry.Query order) {
         return order.number()==null && !PERSONAL.matcher(question).find()
                 && GENERAL.matcher(question).find() && RagPlan.isPolicy(question);

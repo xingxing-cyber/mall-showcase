@@ -77,21 +77,24 @@ flowchart TD
 
 ## 只读工具注册表（C2）
 
-[工具调试入口](../mall/src/main/java/com/yourname/mall/module/agent/service/AgentDebugService.java) 用当前登录身份和当前请求的授权范围调用 [ToolRegistry](../mall/src/main/java/com/yourname/mall/module/agent/service/ToolRegistry.java)。注册表从 Spring 收集类型化工具 Bean，生成输入描述，校验参数，开启只读事务并返回耗时和执行结果。[工具中心](tools.md) 可手动串联搜索、选品、查券与组合试算，不需要模型。未改变上述买家聊天的工具集合。
+[工具调试入口](../mall/src/main/java/com/yourname/mall/module/agent/service/AgentDebugService.java) 用当前登录身份和当前请求的授权范围调用 [ToolRegistry](../mall/src/main/java/com/yourname/mall/module/agent/service/ToolRegistry.java)。注册表从 Spring 收集类型化工具 Bean，生成输入描述，校验参数，开启只读事务并返回耗时和执行结果。[工具中心](tools.md) 可手动串联搜索、选品、查券与组合试算，不需要模型。普通客服的工具集合不变。
 
-## 下一步：将配置接入执行器（尚未实现）
+## 买家导购（C3）
 
 ```mermaid
 flowchart LR
-  input[用户目标] --> engine[受限任务执行器]
-  config[固定版本的 Agent 配置] --> engine
-  engine --> gate{工具权限与参数校验}
-  gate -->|拒绝| stop[明确结束原因]
-  gate -->|读| services[现有业务 Service]
-  gate -->|写| confirm[用户确认与再次校验]
-  confirm --> services
+  input[买家显式选择版本] --> route[ChatService]
+  route -->|查单或规则| local[本人订单或公开知识]
+  route -->|选品| engine[AgentRunner]
+  engine -->|有效版本与授权工具| model[AgentModel]
+  model -->|调用建议| gate{参数、权限、限额与来源}
+  gate -->|通过| services[ToolRegistry + 只读业务服务]
   services -->|受限结果| engine
-  engine --> events[脱敏步骤事件和任务状态]
+  services -->|step| ui[买家 SSE]
+  gate -->|拒绝| stop[停止原因]
+  engine -->|完成| save[问答与执行摘要]
+  stop --> save
+  save --> ui
 ```
 
-下一步让执行器调用现有商品查询和价格试算工具。模型可以提出调用请求，但身份、价格、库存、会员权益和授权均由 Java 服务确定。只记录动作、结果摘要、耗时和错误类别，不存模型内部推理过程。不在执行器中复制计价规则，不让模型生成任意 SQL、任意地址或类名交给服务端执行。
+[执行规则和演示](guide.md)。每次任务的中间状态只在请求内保留，`ai_agent_store` 绑定当前对外版本，`ai_agent_trace` 按回复关联脱敏摘要。支持历史查看，不支持任务恢复或自动写入。

@@ -28,6 +28,55 @@ FAQ_QUESTIONS = (
 
 class Model(BaseHTTPRequestHandler):
     """The second response is only sent if the model got real data back from the Java tool."""
+    def guide(self,payload):
+        messages=payload['messages']
+        questions=[m['content'] for m in messages if m['role']=='user']
+        question=questions[-1]
+        assert not any('有什么订单' in q for q in questions)
+        assert {f['function']['name'] for f in payload['tools']}=={'searchProducts','calculateOrderPrice','getAvailableCoupons'}
+        results=[json.loads(m['content']) for m in messages if m['role']=='tool']
+        calls=[]
+        def call(name,**args):
+            calls.append(dict(id='task'+str(len(results)+len(calls)),type='function',
+                         function=dict(name=name,arguments=json.dumps(args,ensure_ascii=False))))
+        if '故障' in question: return self.send_error(503)
+        if '慢响应' in question: time.sleep(2)
+        if '越权' in question: call('checkStock',skuId=5)
+        elif '伪造' in question: call('calculateOrderPrice',items=[dict(skuId=5,quantity=1)])
+        elif '重复' in question: call('searchProducts',keyword='耳机')
+        elif '搭配' in question:
+            if not results:
+                call('searchProducts',keyword='笔记本',maxPrice=6000)
+                call('searchProducts',keyword='耳机')
+            elif len(results)==2:
+                items=[dict(skuId=r[0]['variants'][0]['skuId'],quantity=1) for r in results]
+                call('calculateOrderPrice',items=items[:1] if '漏项' in question else items,budget=9999,points=1000)
+            elif '漏项' in question:
+                assert len(results[2]['items'])==1
+            else:
+                assert results[2]['payAmount']==6504 and results[2]['budget']==6500
+                if len(results)==3: call('getAvailableCoupons',items=[dict(skuId=i['skuId'],quantity=i['quantity']) for i in results[2]['items']])
+                elif '用券' in question:
+                    assert set(results[3][0])=={'id','saving'} and results[3][0]['saving']==100
+                    if len(results)==4:
+                        items=[dict(skuId=i['skuId'],quantity=i['quantity']) for i in results[2]['items']]
+                        call('calculateOrderPrice',items=items,couponId=results[3][0]['id'])
+                    else: assert results[4]['payAmount']==6404
+                else: assert results[3]==[]
+        elif '无依据' not in question and not results:
+            if '再看看' in question: assert len(questions)==2 and '搭配' in questions[0]
+            call('searchProducts',keyword='不存在的耳机' if '无商品' in question else '耳机')
+        answer='模型声称只需1元' if '搭配' in question else '请查看商品卡'
+        message=dict(role='assistant',content=None if calls else answer)
+        if calls: message['tool_calls']=calls
+        choice=dict(message=message,finish_reason='tool_calls' if calls else 'stop')
+        data=dict(choices=[choice],usage=dict(prompt_tokens=30,completion_tokens=10,total_tokens=40))
+        self.send_response(200)
+        self.send_header('Content-Type','application/json')
+        self.end_headers()
+        try: self.wfile.write(json.dumps(data).encode())
+        except (ConnectionResetError,BrokenPipeError): pass
+
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         if self.path == '/v1/embeddings':
@@ -56,6 +105,10 @@ class Model(BaseHTTPRequestHandler):
             self.send_header('Content-Type','application/json')
             self.end_headers()
             self.wfile.write(json.dumps(dict(data=rows,usage=dict(prompt_tokens=3,total_tokens=3))).encode())
+            return
+        if payload.get('stream') is False:
+            assert self.path == '/v1/chat/completions'
+            self.guide(payload)
             return
         assert self.path == '/v1/chat/completions' and payload['stream']
         if payload['model'] in ('broken','slow','partial'):

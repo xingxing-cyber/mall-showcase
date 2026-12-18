@@ -1065,6 +1065,88 @@ def agent_center(index_id, embedding_id):
     return path
 
 
+def guide_flow(index_id,private):
+    root='admin/agents'
+    center=api(root,admin)
+    api('ai/guides',code=401)
+    buyer=login('guidebuyer')
+    assert api('ai/guides',buyer)==[]
+    api(private+'/storefront',admin,dict(revision=7,enabled=True),'PUT',code=1001)
+    config=dict(name='选品参谋',description='选购商品',avatar='shop',prompt='private-guide-prompt',
+                modelRef=center['models'][0]['ref'],indexId=index_id,
+                tools=['searchProducts','calculateOrderPrice','getAvailableCoupons'],maxSteps=6,maxTokens=2048,timeoutSeconds=8)
+    gid=api(root,admin,config)
+    path=root+'/'+str(gid)
+    guide=dict(id=gid,version=1)
+    question='总预算6500元，搭配笔记本和耳机，算上运费够吗？'
+    def ask(text,**kw): return api('ai/chat',buyer,dict(message=text,guide=guide,**kw))
+    def toggle(rev,enabled=True): api(path+'/storefront',admin,dict(revision=rev,enabled=enabled),'PUT')
+    api(path+'/publish',admin,dict(revision=1))
+    api(path+'/enabled',admin,dict(revision=2,enabled=True),'PUT')
+    api('ai/chat',buyer,dict(message=question,guide=guide),code=1001)
+    toggle(3)
+    assert api('ai/guides',buyer)==[dict(guide,name=config['name'])]
+    original=api('store')
+    try:
+        api('admin/store',admin,dict(original,freight=6),'PUT')
+        result=ask(question)
+        trace=result['agent']
+        assert trace['reason']=='DONE' and trace['rounds']==4 and len(trace['steps'])==4,result
+        assert '6504' in result['content'] and '超出预算 ¥4' in result['content'] and '模型声称' not in result['content'],result
+        assert len(result['products'])==2 and 'private-guide' not in str(result) and 'arguments' not in str(trace)
+        key=result['sessionKey']
+        history='ai/sessions/'+key+'/messages'
+        assert api(history,buyer)[-1]['agent']==trace
+        api(history,other,code=1004)
+        api('ai/messages/'+str(result['messageId'])+'/feedback',buyer,dict(rating='有帮助'),'PUT')
+        assert 'agent' not in ask('我现在有什么订单',sessionKey=key)
+        events=api('ai/chat/stream',buyer,dict(message='再看看耳机',guide=guide,sessionKey=key),stream=True)
+        assert events.index('event:step')<events.index('event:delta')<events.index('event:meta')<events.index('event:done') and '"agent"' in events,events
+        assert ask('漏项'+question)['agent']['reason']=='NO_QUOTE'
+        coupon=publish(title='导购重算优惠',threshold=6000)
+        api(f'coupons/{coupon}/claim',buyer,{})
+        before=api('coupons?mine=true',buyer)
+        saved=ask('我有6500元，搭配笔记本和耳机，可用券吗？')
+        assert saved['agent']['reason']=='DONE' and saved['agent']['rounds']==5 and '6404' in saved['content'] and '符合 ¥6500' in saved['content'],saved
+        assert api('coupons?mine=true',buyer)==before and not api('cart',buyer)
+        assert all(r['scene']=='AGENT' for r in api(settings+'/calls',admin)['records'][:5])
+        buyer=login('guideedges')
+        for q,reason in [('越权','DENIED'),('伪造','UNVERIFIED'),('重复','REPEATED'),('无商品','NO_MATCH'),('无依据','NO_EVIDENCE'),('故障','MODEL_ERROR'),('试算耳机','NO_QUOTE')]:
+            r=ask(q)
+            assert r['agent']['reason']==reason and not r.get('products'),(q,r)
+        buyer=login('guidelimits')
+        rev=4
+        for limits,text,reason in [(dict(maxSteps=1),question,'STEP_LIMIT'),(dict(maxTokens=5),'耳机','TOKEN_LIMIT'),(dict(timeoutSeconds=1),'慢响应','TIMEOUT')]:
+            api(path,admin,dict(config=dict(config,**limits),revision=rev),'PUT')
+            assert api('ai/guides',buyer)[0]['version']==guide['version']
+            api(path+'/publish',admin,dict(revision=rev+1))
+            assert not api('ai/guides',buyer)
+            toggle(rev+2)
+            api('ai/chat',buyer,dict(message=text,guide=guide),code=1001)
+            guide['version']+=1
+            r=ask(text)
+            assert r['agent']['reason']==reason,r
+            rev+=3
+        priced=dict(label='导购成本测试',kind='CHAT',enabled=True,endpoint='http://127.0.0.1:18493',
+                    model='managed-model',apiKey='mock-managed',temperature=0,maxTokens=512,timeoutSeconds=4,inputRate=50000,outputRate=20)
+        pid=api(models,admin,priced)['profiles'][-1]['id']
+        ref=next(m['ref'] for m in api(root,admin)['models'] if m['ref'].startswith(str(pid)+':'))
+        api(path,admin,dict(config=dict(config,modelRef=ref),revision=rev),'PUT')
+        api(path+'/publish',admin,dict(revision=rev+1))
+        toggle(rev+2)
+        guide['version']+=1
+        limited=ask('耳机')['agent']
+        assert limited['reason']=='COST_LIMIT' and not limited['steps'],limited
+        rev+=3
+        toggle(rev,False)
+        assert not api('ai/guides',buyer)
+        api(path+'/enabled',admin,dict(revision=rev+1,enabled=False),'PUT')
+        api(path+'?revision='+str(rev+2),admin,method='DELETE')
+        api(models+'/'+str(pid),admin,method='DELETE')
+    finally: api('admin/store',admin,original,'PUT')
+    print('PASS buyer Agent release, tool loop, verified quote, SSE, history isolation and stopping limits')
+
+
 def agent_invalidated(path):
     assert api('admin/agents',admin)['agents'][0]['problems']
     api(path+'/debug',admin,dict(version=3),code=1001)
@@ -1163,6 +1245,7 @@ def hybrid_search():
     active=api(rag,admin,publish,'PUT')
     api(rag,admin,publish,'PUT',code=1001)
     agent=agent_center(active['indexId'],pid)
+    guide_flow(active['indexId'],agent)
     buyer=login('ragbuyer')
     n=api(calls,admin)['total']
     order=api('ai/chat',buyer,dict(message='我现在有什么订单'))

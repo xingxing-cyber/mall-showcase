@@ -46,6 +46,12 @@ public class AgentBindings {
         return new Knowledge(cfg.baseId(),cfg.indexId(),name);
     }
 
+    ModelSettings.Profile resolve(String ref) {
+        return models.catalog().profiles().stream().filter(p -> p.enabled() && p.kind()==ModelSettings.Kind.CHAT
+                && model(p).ref().equals(ref)).findFirst().orElseThrow(() ->
+                BusinessException.of(ResultCode.AI_DISABLED,"导购模型已变更，请切换普通客服"));
+    }
+
     Options options() {
         var available = models.catalog().profiles().stream()
                 .filter(p -> p.kind()==ModelSettings.Kind.CHAT && p.enabled()).map(this::model).toList();

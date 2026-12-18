@@ -32,4 +32,4 @@
 - [OrderService.quoteSelection](../mall/src/main/java/com/yourname/mall/module/order/service/OrderService.java) 与现有结算共用商品快照和 `BenefitService.preview`，由数据库读取单价，Java 使用 `BigDecimal` 计算优惠及运费。每次调用只读，后续调用重新校验；不将购物车、订单创建、支付或发券方法注册为工具。
 - [调试面板](../mall-admin/src/agent/ToolRunner.vue) 只传当前工具声明的字段，[测试](../tests/smoke.py) 搜索 `agent_tools`、`agent_center`，按[开发文档](development.md)运行完整回归。
 
-**阶段边界**：这些调用由管理员手动触发，不经过外部模型；没有自动规划、循环执行、后台写操作或完整任务追踪。原买家客服仍使用原有的单一商品搜索工具。不要将手动调试描述成已完成自主导购。
+**阶段边界**：工具中心是手动调试，不会调用外部模型。普通客服仍使用原有商品工具；另行开放的 [C3 买家导购](guide.md) 使用同一注册表，在授权范围内由模型分步提出调用。

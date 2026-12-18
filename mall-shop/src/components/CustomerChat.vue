@@ -8,18 +8,28 @@
     </template>
     <div class="chat">
       <div class="bar sessions">
-        <el-select v-model="key" filterable placeholder="搜索历史会话" no-data-text="还没有历史对话" :disabled="busy" @change="restore">
+        <el-select v-model="key" filterable placeholder="搜索历史会话" no-data-text="还没有历史对话" :disabled="busy" @change="selected=''; restore()">
           <el-option v-for="s in sessions" :key="s.sessionKey" :value="s.sessionKey" :label="s.title" />
         </el-select>
         <el-button :icon="Plus" :disabled="busy" @click="reset">新对话</el-button>
+      </div>
+      <div v-if="guides.length || selected" class="modes">
+        <label>对话助手
+          <select v-model="selected" :disabled="busy" @change="switchMode">
+            <option value="">普通客服</option>
+            <option v-if="selected && !guide" :value="selected" disabled>导购已下线，请重新选择</option>
+            <option v-for="g in guides" :key="identity(g)" :value="identity(g)">导购 · {{ g.name }} V{{ g.version }}</option>
+          </select>
+        </label>
+        <small v-if="guide">只读试算，不会下单。问题及必要的商品、优惠和试算数据将发送给导购模型。</small>
       </div>
       <div ref="feed" class="feed" role="log" aria-label="客服对话" @scroll="track">
         <el-skeleton v-if="restoring" :rows="5" animated />
         <div v-else-if="!messages.length" class="welcome">
           <div class="avatar"><el-icon :size="32"><Service /></el-icon></div>
-          <h3>你好，想了解什么？</h3>
-          <p>告诉我你的预算，或从下面的问题开始。</p>
-          <button v-for="item in starters" :key="item.text" @click="ask(item.text)">
+          <h3>{{ guide?'想搭配哪些商品？':'你好，想了解什么？' }}</h3>
+          <p>{{ guide?'告诉我商品、数量和总预算，我会查库存、算运费。':'告诉我你的预算，或从下面的问题开始。' }}</p>
+          <button v-for="item in (guide ? guideStarters : starters)" :key="item.text" @click="ask(item.text)">
             <el-icon :size="19"><component :is="item.icon" /></el-icon>{{ item.text }}<el-icon><Right /></el-icon>
           </button>
         </div>
@@ -30,6 +40,7 @@
               <img :src="brand.logo" alt="客服">
               <div class="reply">
                 <div class="bubble">
+                  <AgentSteps v-if="msg.agent || msg.live?.length" :trace="msg.agent" :live="msg.live" :failed="msg.failed" />
                   <div v-if="!msg.content" class="waiting">正在查询<i></i><i></i><i></i></div>
                   <p v-else-if="msg.orders?.length">查到以下 {{ msg.orders.length }} 笔订单，点击可查看详情。</p>
                   <p v-else-if="msg.failed">{{ msg.content }}</p>
@@ -44,7 +55,7 @@
                   </details>
                 </div>
                 <ChatCards v-if="msg.orders?.length || msg.products?.length" :message="msg" @go="go" />
-                <ChatActions v-if="msg.messageId || msg.failed" :message="msg" :last="i===messages.length-1 && messages[i-1]?.role==='user'"
+                <ChatActions v-if="msg.messageId || msg.failed" :message="msg" :last="i===messages.length-1 && canRetry(msg) && messages[i-1]?.role==='user'"
                   :busy="busy" @expand="scroll()" @rated="msg.feedback=$event" @retry="retry" />
               </div>
             </template>
@@ -67,7 +78,7 @@
           <div class="bar">
             <small>{{ draft.length ? `${draft.length} / 500` : 'Enter 发送 · Shift + Enter 换行' }}</small>
             <el-button round v-if="stream" @click="abort">停止</el-button>
-            <el-button round v-else type="primary" :icon="Top" :disabled="busy || !draft.trim()" @click="send">发送</el-button>
+            <el-button round v-else type="primary" :icon="Top" :disabled="busy || (!!selected && !guide) || !draft.trim()" @click="send">发送</el-button>
           </div>
         </div>
       </div>
@@ -82,6 +93,7 @@ import { Plus, Right, Service, Tickets, Top, RefreshLeft, Ticket, ShoppingCart, 
 import { useUserStore } from '@/stores/user'
 import { chatStream } from '@/api/chat'
 import request from '@/utils/request'
+import AgentSteps from './chat/AgentSteps.vue'
 import ChatCards from './chat/ChatCards.vue'
 import ChatActions from './chat/ChatActions.vue'
 import ChatText from './chat/ChatText.vue'
@@ -91,7 +103,27 @@ const user = useUserStore(), router = useRouter()
 const visible = ref(false), sessions = ref([]), key = ref(''), messages = ref([])
 const restoring = ref(false), feed = ref(null), stream = shallowRef(null), draft = ref('')
 const busy = computed(() => restoring.value || !!stream.value)
-const followUps = computed(() => suggestions(messages.value))
+const guides=ref([]), selected=ref('')
+const identity=g=>g ? `${g.id}:${g.version}` : ''
+const guide=computed(()=>guides.value.find(g=>identity(g)===selected.value))
+const followUps = computed(() => selected.value ? [] : suggestions(messages.value))
+const guideStarters = [
+  { icon:ShoppingCart, text:'总预算6500元，帮我搭配一台笔记本和一副耳机，算上运费够吗？' },
+  { icon:Ticket, text:'帮我查查降噪耳机有没有可用券，试算一下到手价。' }
+]
+function canRetry(msg) {
+  return (msg.mode ?? identity(msg.agent))===selected.value && (!selected.value || guide.value)
+}
+function switchMode() {
+  // 只有明确选中历史回复的同一发布版本才延续该导购对话。
+  if (!selected.value || identity(messages.value.at(-1)?.agent)!==selected.value) reset()
+}
+let guideLoad=0
+async function loadGuides() {
+  const id=++guideLoad
+  const data=await request.get('/ai/guides').catch(()=>[])
+  if (id===guideLoad) guides.value=data
+}
 const starters = [
   { icon:Headset, text:'600 元以内有哪些降噪耳机？' },
   { icon:Tickets, text:'我现在有什么订单？' },
@@ -114,6 +146,7 @@ async function refresh() {
 function open() {
   if (!user.isLoggedIn) return router.push({ name:'login', query:{redirect:router.currentRoute.value.fullPath} })
   visible.value = true
+  loadGuides()
   refresh().catch(() => { visible.value = false })
   if (key.value && !busy.value && !messages.value.at(-1)?.failed) restore()
 }
@@ -129,31 +162,39 @@ onBeforeUnmount(abort)
 function enter(e) { if (!e.isComposing) { e.preventDefault(); send() } }
 function send() {
   const text=draft.value.trim()
-  if (!text || busy.value) return
+  if (!text || busy.value || (selected.value && !guide.value)) return
   draft.value=''
   ask(text)
 }
 function retry() {
   if (busy.value) return
   const question=messages.value.at(-2)?.content
-  if (!question) return
+  if (!question || !canRetry(messages.value.at(-1))) return
   if (messages.value.at(-1).failed) messages.value.splice(-2)
   if (draft.value.trim()===question) draft.value=''
   ask(question)
 }
 async function ask(message) {
   if (busy.value) return
-  messages.value.push({role:'user',content:message},{role:'assistant',content:''})
+  if (selected.value && !guide.value) return
+  const question={sessionKey:key.value,message}
+  if (guide.value) question.guide={id:guide.value.id,version:guide.value.version}
+  messages.value.push({role:'user',content:message},{role:'assistant',content:'',mode:selected.value,live:[]})
   const reply = messages.value.at(-1)
   scroll(true)
   stream.value = new AbortController()
   try {
-    key.value = await chatStream({sessionKey:key.value,message}, user.token, stream.value.signal, text => {
+    key.value = await chatStream(question, user.token, stream.value.signal, text => {
       reply.content += text
       scroll()
-    }, sources => { reply.sources=sources }, meta => Object.assign(reply,meta))
+    }, sources => { reply.sources=sources }, meta => Object.assign(reply,meta), step => {
+      reply.live.push(step)
+      scroll()
+    })
+    if (reply.agent?.reason==='REVOKED') loadGuides()
     refresh().catch(() => {})
   } catch (e) {
+    if (question.guide && e.name!=='AbortError') loadGuides()
     reply.failed=true
     reply.content = e.name === 'AbortError' ? '已停止回复' : e.message
     if (!draft.value) draft.value = message
@@ -173,6 +214,10 @@ h2 small { color:var(--accent); background:var(--tint); border-radius:6px; font-
 .chat { height:100%; display:flex; flex-direction:column; color:var(--ink); font-size:14px }
 .bar { justify-content:space-between }
 .sessions { padding:0 20px 16px; border-bottom:1px solid var(--line) }
+.modes { padding:10px 20px; border-bottom:1px solid var(--line); font-size:13px }
+.modes label { display:flex; align-items:center; gap:12px; color:var(--muted) }
+.modes select { min-width:0; flex:1; font:inherit; font-weight:600; background:var(--tint); border:0; padding:7px; border-radius:8px; color:var(--accent); cursor:pointer }
+.modes small { display:block; margin-top:7px; font-size:12px; line-height:1.55; color:var(--muted) }
 .sessions .el-select { flex:1; min-width:0 }
 .feed { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px; background:linear-gradient(160deg,var(--tint),transparent 260px),var(--soft) }
 .welcome { padding:clamp(8px,5vh,54px) 6px 0 }

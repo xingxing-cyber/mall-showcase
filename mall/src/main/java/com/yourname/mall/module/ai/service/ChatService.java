@@ -4,6 +4,10 @@ import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.common.util.UserContext;
 import com.yourname.mall.module.ai.dto.Question;
+import com.yourname.mall.module.agent.service.AgentRunner;
+import com.yourname.mall.module.agent.service.AgentService;
+import com.yourname.mall.module.agent.vo.AgentTrace;
+import java.util.function.Consumer;
 import com.yourname.mall.module.ai.mapper.ShoppingMapper;
 import com.yourname.mall.module.ai.service.AiUsage.*;
 
@@ -44,6 +48,8 @@ public class ChatService {
         return n
         """,Long.class);
     private final ModelSettings modelSettings;
+    private final AgentService agents;
+    private final AgentRunner runner;
     private final AssistantPrompt prompts;
     private final AiUsage usage;
     private static final String GROUNDING = """
@@ -72,7 +78,9 @@ public class ChatService {
         return new Turn(chat.key(),new StringBuilder(answer),Flux.just(answer),details);
     }
 
-    public Turn prepare(Question input) {
+    public Turn prepare(Question input) { return prepare(input,step -> {}); }
+
+    public Turn prepare(Question input, Consumer<AgentTrace.Step> progress) {
         long uid = UserContext.requireUserId(); // 在线程切换前确定身份，不信任浏览器提供的用户 ID
         var count = redis.execute(COUNT,List.of("mall:ai:rate:"+uid));
         if (count == null || count > limit) throw BusinessException.of(ResultCode.AI_RATE_LIMIT,"提问太频繁，请稍后再试");
@@ -82,6 +90,20 @@ public class ChatService {
         if (query != null && !rag.generalRule(question,query)) return localOrder(chat,question,query);
         var config = rag.settings();
         if (query != null && !config.enabled()) return localOrder(chat,question,query);
+        if (input.guide()!=null) {
+            var binding = agents.bind(input.guide().id(),input.guide().version());
+            // 搭配请求本身可包含“运费、优惠券”，不要误路由到售后 FAQ。
+            if (!rag.guidePolicy(question)) return guide(chat,question,binding,progress);
+            if (binding.config().indexId()==null || !binding.config().indexId().equals(config.indexId()))
+                return local(chat,question,"该导购未绑定可用的商城资料，请切换普通客服咨询商城规则。",false,List.of());
+            // 政策问题仅走知识引用，不把售后内容交给导购工具循环。
+            var policy = rag.retrieve(config,question,chat.context());
+            if (policy.hits().isEmpty()) return local(chat,question,policy.fallback()!=null ? policy.fallback() :
+                    "暂时没有找到可核实的商城规则，请切换普通客服。",false,List.of());
+            String text = "根据已公开的商城资料：\n\n"+policy.hits().get(0).content();
+            var data = history.save(chat,question,text,0,false,policy,List.of());
+            return new Turn(chat.key(),new StringBuilder(text),Flux.just(text),data);
+        }
         var answer = new StringBuilder();
         var plan = modelSettings.plan();
         var evidence = rag.retrieve(config,question,chat.context());
@@ -98,6 +120,23 @@ public class ChatService {
                 });
         return new Turn(chat.key(),answer,flux.doOnComplete(() -> details.putAll(
                 history.save(chat,question,answer.toString(),tokens.get(),false,evidence,cardIds.get()))),details);
+    }
+
+    private Turn guide(ChatHistory.Conversation chat, String question, AgentService.Binding binding,
+                       Consumer<AgentTrace.Step> progress) {
+        var answer = new StringBuilder();
+        var details = new LinkedHashMap<String,Object>();
+        var prior = history.agentQuestions(chat,binding.guide().id(),binding.guide().version());
+        var result = Mono.fromCallable(() -> runner.run(chat.userId(),binding,prior,question,progress))
+                .subscribeOn(Schedulers.boundedElastic())
+                .publishOn(Schedulers.boundedElastic())
+                .map(done -> {
+                    details.putAll(history.save(chat,question,done.text(),done.tokens(),false,
+                            RagService.Evidence.ABSENT,done.skuIds(),done.trace()));
+                    answer.append(done.text());
+                    return done.text();
+                });
+        return new Turn(chat.key(),answer,result.flux(),details);
     }
 
     private Flux<String> attempt(ModelSettings.Profile model, Scene scene, ChatHistory.Conversation chat,

@@ -6,11 +6,11 @@ import java.util.List;
 
 @Mapper
 public interface AgentMapper {
-    record Row(long id, String draft, long revision, int published, boolean enabled, String active) {}
+    record Row(long id, String draft, long revision, int published, boolean enabled, String active, boolean exposed) {}
     record Version(int version, String config, Integer restoredFrom, LocalDateTime created) {}
 
     String ROW = """
-        SELECT a.id,a.draft,a.revision,a.published,a.enabled,v.config AS active
+        SELECT a.id,a.draft,a.revision,a.published,a.enabled,v.config AS active,EXISTS(SELECT 1 FROM ai_agent_store s WHERE s.agent_id=a.id AND s.version=a.published) AS exposed
         FROM ai_agent a LEFT JOIN ai_agent_version v ON v.agent_id=a.id AND v.version=a.published
         WHERE a.deleted=0
         """;
@@ -23,6 +23,15 @@ public interface AgentMapper {
 
     @Select(ROW + " AND a.id=#{id} FOR UPDATE")
     Row lock(long id);
+
+    @Insert("INSERT INTO ai_agent_store(agent_id,version) VALUES(#{id},#{version})")
+    void expose(@Param("id") long id, @Param("version") int version);
+
+    @Delete("DELETE FROM ai_agent_store WHERE agent_id=#{id}")
+    void withdraw(long id);
+
+    @Select(ROW + " AND a.enabled=1 AND EXISTS(SELECT 1 FROM ai_agent_store s WHERE s.agent_id=a.id AND s.version=a.published) ORDER BY a.id")
+    List<Row> storefront();
 
     @Insert("INSERT INTO ai_agent(draft) VALUES(#{draft})")
     void create(String draft);

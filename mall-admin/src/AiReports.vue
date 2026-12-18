@@ -79,7 +79,7 @@ import { api } from './api'
 const props=defineProps({detail:Boolean})
 const sources=[{label:'客服对话',key:'chat'},{label:'知识库',key:'knowledge'},{label:'连接测试',key:'test'}]
 const results={SUCCESS:'成功',FAILED:'失败',TIMEOUT:'超时',CANCELLED:'已取消'}
-const scenes={PRIMARY:'默认',BACKUP:'备用',TEST:'测试',INDEX:'建索引',SEARCH:'检索'}
+const scenes={PRIMARY:'默认',AGENT:'智能导购',BACKUP:'备用',TEST:'测试',INDEX:'建索引',SEARCH:'检索'}
 const initial=useRoute().query.source
 const source=ref(sources.some(s=>s.key===initial)?initial:'chat'),outcome=ref(''),loading=ref(true),failed=ref(false),page=ref(1)
 const data=ref(null),calls=ref({records:[],total:0})

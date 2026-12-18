@@ -4,7 +4,7 @@
   <template v-else>
     <header class="bar">
       <div><h2>智能体管理 <small>{{ center.agents.length }}</small></h2>
-        <p>在这里配置角色、发布版本和调试工具。启用仅开放后台调试，不会替换买家端客服。</p></div>
+        <p>启用后可在后台调试。单独开放的版本才会出现在买家端，普通客服仍是默认选项。</p></div>
       <div class="actions">
         <el-button :icon="Refresh" circle aria-label="刷新智能体" :disabled="busy" @click="load" />
         <el-button :disabled="busy" @click="workbench=true">工具中心 · {{ center.tools.length }}</el-button>
@@ -26,6 +26,7 @@
           <el-tag :type="status(row).type" round>{{ status(row).label }}</el-tag>
         </div>
         <p>{{ row.draft.description || '暂无角色描述' }}</p>
+        <b v-if="row.exposed">V{{ row.published }} · {{ row.problems.length ? '导购暂不可用' : '已开放给买家' }}</b>
         <dl>
           <dt>草稿模型</dt><dd>{{ modelLabel(center,row.draft.modelRef) }}</dd>
           <dt>知识库</dt><dd>{{ knowledgeLabel(center,row.draft.indexId) }}</dd>
@@ -38,6 +39,7 @@
           <el-button v-if="row.changed" link type="primary" @click="publish(row)">发布</el-button>
           <el-button v-if="row.published" link @click="history=row">版本</el-button>
           <el-button v-if="row.enabled" link :disabled="!!row.problems.length" @click="debug=row">调试</el-button>
+          <el-button v-if="row.enabled" link :type="row.exposed?'warning':'primary'" :disabled="!row.exposed && !!row.problems.length" @click="storefront(row)">{{ row.exposed?'撤下导购':'开放给买家' }}</el-button>
           <el-button v-if="row.published" link :disabled="!row.enabled && !!row.problems.length" @click="toggle(row)">{{ row.enabled?'停用':'启用' }}</el-button>
           <el-button v-if="!row.enabled" link type="danger" @click="remove(row)">删除</el-button>
         </footer>
@@ -84,13 +86,18 @@ async function change(text, request, done) {
   } catch { /* 请求层显示错误，保留当前界面 */ } finally { busy.value=false }
 }
 function publish(row) {
-  const note=row.enabled?'启用中的版本会切换到新配置。':'发布后需手动启用才能调试该版本。'
+  const note=row.enabled?'启用中的版本会切换到新配置，买家导购需重新开放。':'发布后需手动启用才能调试该版本。'
   change(`将「${row.draft.name}」的草稿发布为 V${row.published+1}？${note}`,
     ()=>api.post(`${url}/${row.id}/publish`,{revision:row.revision}), '已发布新版本')
 }
+function storefront(row) {
+  const info=row.exposed?'撤下后买家将无法再使用该版本。':'买家可主动选择这个版本。问题和必要的商品、优惠、试算数据将发送给绑定的模型，可能产生调用费用。'
+  change(`${row.exposed?'撤下':'开放'}「${row.publishedName}」V${row.published}？${info}`,
+    ()=>api.put(`${url}/${row.id}/storefront`,{revision:row.revision,enabled:!row.exposed}),row.exposed?'已撤下导购':'已开放给买家')
+}
 function toggle(row) {
   const label=row.enabled?'停用':'启用'
-  change(`确认${label}「${row.publishedName}」V${row.published}？不会改变买家端客服。`,
+  change(`确认${label}「${row.publishedName}」V${row.published}？${row.exposed?'买家导购将同时撤下。':'开放给买家需要单独确认。'}`,
     ()=>api.put(`${url}/${row.id}/enabled`,{revision:row.revision,enabled:!row.enabled}),`已${label}`)
 }
 function remove(row) {
@@ -99,7 +106,7 @@ function remove(row) {
 }
 function rollback(version) {
   const row=history.value
-  change(`用 V${version} 的配置发布 V${row.published+1}？当前草稿会保留，启停状态不变。`,
+  change(`用 V${version} 的配置发布 V${row.published+1}？当前草稿会保留，启停状态不变，买家导购需重新开放。`,
     ()=>api.post(`${url}/${row.id}/rollback/${version}`,{revision:row.revision}),'已回滚并生成新版本')
 }
 onMounted(load)

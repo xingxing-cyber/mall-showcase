@@ -1,5 +1,8 @@
 package com.yourname.mall.module.ai.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yourname.mall.module.agent.vo.AgentTrace;
 import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.ai.mapper.ChatHistoryMapper;
@@ -16,6 +19,14 @@ import java.util.*;
 public class ChatHistory {
     private final ChatHistoryMapper mapper;
     private final ChatCards cards;
+    private final ObjectMapper json;
+
+    public List<String> agentQuestions(Conversation chat, long agent, int version) {
+        if (chat.id()==null) return List.of();
+        var questions = mapper.agentQuestions(chat.id(),agent,version);
+        Collections.reverse(questions);
+        return questions;
+    }
 
     @Transactional
     public void rate(long uid, long message, String rating) {
@@ -53,6 +64,10 @@ public class ChatHistory {
             var sources = byMessage.get(messageId);
             if (sources!=null) message.put("sources",sources);
         }
+        for (var trace : mapper.traces(id)) {
+            try { replies.get(trace.messageId()).put("agent",json.readValue(trace.summary(),AgentTrace.class)); }
+            catch (JsonProcessingException e) { throw new IllegalStateException("导购摘要解析失败"); }
+        }
         cards.attach(uid,id,null,replies);
         return messages;
     }
@@ -78,6 +93,12 @@ public class ChatHistory {
     @Transactional
     public Map<String,Object> save(Conversation chat, String question, String answer, int tokens, boolean localOrder,
                              RagService.Evidence evidence, List<Long> cardIds) {
+        return save(chat,question,answer,tokens,localOrder,evidence,cardIds,null);
+    }
+
+    @Transactional
+    public Map<String,Object> save(Conversation chat, String question, String answer, int tokens, boolean localOrder,
+                                   RagService.Evidence evidence, List<Long> cardIds, AgentTrace trace) {
         Long id = chat.id();
         if (id == null) {
             String title = question.substring(0, question.offsetByCodePoints(0,Math.min(20,question.codePointCount(0,question.length()))));
@@ -86,12 +107,16 @@ public class ChatHistory {
         } else {
             mapper.touch(id, chat.userId());
         }
-        mapper.appendPair(
-                id, localOrder ? "order_user" : "user", question, localOrder ? "order_assistant" : "assistant",
-                answer, tokens);
+        String prefix = localOrder ? "order_" : trace!=null ? "agent_" : "";
+        mapper.appendPair(id,prefix+"user",question,prefix+"assistant",answer,tokens);
         long message = mapper.lastAnswer(id);
         Map<String,Object> result = new LinkedHashMap<>();
         result.put("messageId",message);
+        if (trace!=null) {
+            try { mapper.trace(message,trace.id(),trace.version(),json.writeValueAsString(trace)); }
+            catch (JsonProcessingException e) { throw new IllegalStateException("导购摘要保存失败"); }
+            result.put("agent",trace);
+        }
         if (!cardIds.isEmpty()) {
             cards.link(message,localOrder,cardIds);
             cards.attach(chat.userId(),id,message,Map.of(message,result));

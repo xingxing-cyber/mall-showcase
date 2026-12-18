@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequiredArgsConstructor
 public class AiUsage {
     private final AiUsageMapper mapper;
-    public enum Scene { PRIMARY, BACKUP, TEST, INDEX, SEARCH }
+    public enum Scene { PRIMARY, BACKUP, AGENT, TEST, INDEX, SEARCH }
     public enum Outcome { SUCCESS, FAILED, TIMEOUT, CANCELLED }
 
     // 每次模型尝试只记一条。流式响应可能重复报告累计用量，不把每个片段相加。

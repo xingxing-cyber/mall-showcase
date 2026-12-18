@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.admin.service.OperationLog;
+import com.yourname.mall.module.ai.service.ModelSettings;
 import com.yourname.mall.module.agent.dto.AgentConfig;
 import com.yourname.mall.module.agent.mapper.AgentMapper;
 import com.yourname.mall.module.agent.mapper.AgentMapper.Row;
@@ -56,7 +57,7 @@ public class AgentService {
             var draft = decode(row.draft());
             var active = row.active()==null ? null : decode(row.active());
             return new Item(row.id(),row.revision(),draft,row.published(),row.enabled(),
-                    active==null ? null : active.name(), !draft.equals(active),
+                    active==null ? null : active.name(),row.exposed(), !draft.equals(active),
                     active==null ? List.of() : options.problems(active,false));
         }).toList();
         return new AgentCenter(options.models(),options.knowledge(),options.tools(),items);
@@ -97,6 +98,7 @@ public class AgentService {
         bindings.options().require(config,false);
         if (row.active()!=null && config.equals(decode(row.active()))) throw invalid("与当前版本相同，无需发布");
         int version = row.published()+1;
+        mapper.withdraw(id);
         mapper.publish(id,version,text,from);
         mapper.update(id,row.draft(),version,row.enabled(),false);
         logs.record("智能体",from==null ? "发布版本" : "回滚版本","#"+id+" V"+version+(from==null ? "" : " ← V"+from));
@@ -109,8 +111,49 @@ public class AgentService {
             if (row.active()==null) throw invalid("请先发布一个版本");
             bindings.options().require(decode(row.active()),false);
         }
+        if (!input.enabled()) mapper.withdraw(id);
         mapper.update(id,row.draft(),row.published(),input.enabled(),false);
         logs.record("智能体",input.enabled() ? "启用" : "停用","#"+id);
+    }
+
+    public record Guide(long id, int version, String name) {}
+    public record Binding(Guide guide, AgentConfig config, ModelSettings.Profile profile) {}
+
+    @Transactional
+    public void storefront(long id, AgentConfig.Switch input) {
+        var row = lock(id,input.revision());
+        if (row.exposed()==input.enabled()) throw invalid("开放状态已变化，请刷新");
+        if (input.enabled()) {
+            if (!row.enabled()) throw invalid("请先发布并启用智能体");
+            var config = preview(decode(row.active()));
+            if (!config.tools().containsAll(List.of("searchProducts","calculateOrderPrice")))
+                throw invalid("买家导购至少需要商品搜索和结算试算权限，请修改后重新发布");
+            mapper.expose(id,row.published());
+        } else mapper.withdraw(id);
+        mapper.update(id,row.draft(),row.published(),row.enabled(),false);
+        logs.record("智能体",input.enabled()?"开放买家导购":"撤下买家导购","#"+id+" V"+row.published());
+    }
+
+    @Transactional(readOnly=true)
+    public List<Guide> guides() {
+        var rows = mapper.storefront();
+        if (rows.isEmpty()) return List.of();
+        var options = bindings.options();
+        var result = new java.util.ArrayList<Guide>();
+        for (Row row : rows) {
+            var config = decode(row.active());
+            if (options.problems(config,false).isEmpty()) result.add(new Guide(row.id(),row.published(),config.name()));
+        }
+        return result;
+    }
+
+    @Transactional(readOnly=true)
+    public Binding bind(long id, int version) {
+        var row = mapper.find(id);
+        if (row==null || !row.enabled() || !row.exposed() || row.published()!=version)
+            throw invalid("导购已撤下或版本变更，请重新选择导购或切换普通客服");
+        var config = preview(decode(row.active()));
+        return new Binding(new Guide(id,version,config.name()),config,bindings.resolve(config.modelRef()));
     }
 
     @Transactional

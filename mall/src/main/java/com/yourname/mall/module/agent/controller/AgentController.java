@@ -53,6 +53,12 @@ public class AgentController {
         return Result.success();
     }
 
+    @PutMapping("/{id}/storefront")
+    public Result<Void> storefront(@PathVariable long id, @Valid @RequestBody AgentConfig.Switch input) {
+        agents.storefront(id,input);
+        return Result.success();
+    }
+
     @PutMapping("/{id}/enabled")
     public Result<Void> toggle(@PathVariable long id, @Valid @RequestBody AgentConfig.Switch input) {
         agents.toggle(id,input);

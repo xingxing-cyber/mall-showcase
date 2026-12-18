@@ -42,7 +42,7 @@
           <el-input-number v-model="form[field.key]" :min="1" :max="field.max" :precision="0" controls-position="right" />
         </el-form-item>
       </div>
-      <small>当前仅保存参数，后续接入执行引擎后生效。调试只做本地检查和单次工具调用。</small>
+      <small>每次导购分别限制工具调用次数、各轮累计输出 Token 和总时长。后台调试只运行单个工具。开放给买家需授权商品搜索和结算试算。</small>
     </el-form>
     <template #footer>
       <div class="buttons">
@@ -67,7 +67,7 @@ const emit=defineEmits(['close','saved'])
 const open=ref(true), saving=ref(false), debug=ref(false)
 const initial=JSON.stringify(props.entry.config)
 const form=ref(JSON.parse(initial))
-const limits=[{label:'最大步数',key:'maxSteps',max:12},{label:'最大 Token 数',key:'maxTokens',max:32768},{label:'超时（秒）',key:'timeoutSeconds',max:60}]
+const limits=[{label:'最大步数',key:'maxSteps',max:12},{label:'输出 Token 上限',key:'maxTokens',max:32768},{label:'超时（秒）',key:'timeoutSeconds',max:60}]
 const dirty=computed(()=>JSON.stringify(form.value)!==initial)
 const staleModel=computed(()=>form.value.modelRef && !props.center.models.some(m=>m.ref===form.value.modelRef))
 const staleIndex=computed(()=>form.value.indexId && props.center.knowledge?.indexId!==form.value.indexId)

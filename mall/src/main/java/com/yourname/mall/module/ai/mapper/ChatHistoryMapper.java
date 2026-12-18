@@ -7,6 +7,26 @@ import java.util.Map;
 
 @Mapper
 public interface ChatHistoryMapper {
+    record TraceRow(long messageId, String summary) {}
+
+    @Insert("INSERT INTO ai_agent_trace(message_id,agent_id,version,summary) VALUES(#{message},#{agent},#{version},#{summary})")
+    void trace(@Param("message") long message, @Param("agent") long agent, @Param("version") int version, @Param("summary") String summary);
+
+    @Select("""
+        SELECT t.message_id,t.summary FROM ai_agent_trace t JOIN ai_chat_message m ON m.id=t.message_id
+        WHERE m.session_id=#{id}
+        """)
+    List<TraceRow> traces(long id);
+
+    @Select("""
+        SELECT q.content FROM ai_chat_message q JOIN ai_chat_message a ON a.session_id=q.session_id AND a.id=(
+          SELECT MIN(next.id) FROM ai_chat_message next WHERE next.session_id=q.session_id AND next.id>q.id)
+        JOIN ai_agent_trace t ON t.message_id=a.id
+        WHERE q.session_id=#{session} AND q.role='agent_user' AND t.agent_id=#{agent} AND t.version=#{version}
+        ORDER BY q.id DESC LIMIT 4
+        """)
+    List<String> agentQuestions(@Param("session") long session, @Param("agent") long agent, @Param("version") int version);
+
     record HistoryRow(String role, String content) {}
 
     @Select("""
@@ -19,7 +39,7 @@ public interface ChatHistoryMapper {
     List<Long> ownedId(@Param("userId") long userId, @Param("key") String key);
 
     @Select("""
-        SELECT m.id AS messageId,f.rating AS feedback,CASE role WHEN 'order_user' THEN 'user' WHEN 'order_assistant' THEN 'assistant' ELSE role END AS role,
+        SELECT m.id AS messageId,f.rating AS feedback,CASE role WHEN 'order_user' THEN 'user' WHEN 'order_assistant' THEN 'assistant' WHEN 'agent_user' THEN 'user' WHEN 'agent_assistant' THEN 'assistant' ELSE role END AS role,
                content,token_count AS tokenCount,create_time AS createTime
         FROM ai_chat_message m LEFT JOIN ai_chat_feedback f ON f.message_id=m.id WHERE session_id=#{sessionId} ORDER BY m.id
         """)
@@ -27,7 +47,7 @@ public interface ChatHistoryMapper {
 
     @Select("""
         SELECT COUNT(*) FROM ai_chat_message m JOIN ai_chat_session s ON m.session_id=s.id
-        WHERE m.id=#{message} AND m.role IN ('assistant','order_assistant') AND s.user_id=#{uid} AND s.deleted=0
+        WHERE m.id=#{message} AND m.role IN ('assistant','order_assistant','agent_assistant') AND s.user_id=#{uid} AND s.deleted=0
         """)
     int ownedReply(@Param("uid") long uid, @Param("message") long message);
 

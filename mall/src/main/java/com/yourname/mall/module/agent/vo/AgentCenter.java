@@ -10,6 +10,6 @@ public record AgentCenter(List<Model> models, Knowledge knowledge, List<Tool> to
     public record Knowledge(long baseId, long indexId, String name) {}
     public record Tool(String key, String label, String description, JsonNode inputSchema) {}
     public record Item(long id, long revision, AgentConfig draft, int published, boolean enabled,
-                       String publishedName, boolean changed, List<String> problems) {}
+                       String publishedName, boolean exposed, boolean changed, List<String> problems) {}
     public record Release(int version, AgentConfig config, Integer restoredFrom, LocalDateTime created) {}
 }
