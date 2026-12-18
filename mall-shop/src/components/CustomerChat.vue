@@ -21,7 +21,7 @@
             <option v-for="g in guides" :key="identity(g)" :value="identity(g)">导购 · {{ g.name }} V{{ g.version }}</option>
           </select>
         </label>
-        <small v-if="guide">只读试算，不会下单。问题及必要的商品、优惠和试算数据将发送给导购模型。</small>
+        <small v-if="guide">仅点击确认才会加购，不会下单。问题及必要的商品、优惠和试算数据将发送给导购模型。</small>
       </div>
       <div ref="feed" class="feed" role="log" aria-label="客服对话" @scroll="track">
         <el-skeleton v-if="restoring" :rows="5" animated />
@@ -40,7 +40,7 @@
               <img :src="brand.logo" alt="客服">
               <div class="reply">
                 <div class="bubble">
-                  <AgentSteps v-if="msg.agent || msg.live?.length" :trace="msg.agent" :live="msg.live" :failed="msg.failed" />
+                  <AgentSteps v-if="(msg.agent && msg.agent.reason!=='CART_REVIEW') || msg.live?.length" :trace="msg.agent" :live="msg.live" :failed="msg.failed" />
                   <div v-if="!msg.content" class="waiting">正在查询<i></i><i></i><i></i></div>
                   <p v-else-if="msg.orders?.length">查到以下 {{ msg.orders.length }} 笔订单，点击可查看详情。</p>
                   <p v-else-if="msg.failed">{{ msg.content }}</p>
@@ -54,7 +54,9 @@
                     </section>
                   </details>
                 </div>
-                <ChatCards v-if="msg.orders?.length || msg.products?.length" :message="msg" @go="go" />
+                <CartPlan v-if="msg.cartPlan" :key="msg.cartPlan.id" :plan="msg.cartPlan" :busy="busy"
+                  @update="msg.cartPlan=$event" @go="go" />
+                <ChatCards v-else-if="!msg.planMoved && (msg.orders?.length || msg.products?.length)" :message="msg" @go="go" />
                 <ChatActions v-if="msg.messageId || msg.failed" :message="msg" :last="i===messages.length-1 && canRetry(msg) && messages[i-1]?.role==='user'"
                   :busy="busy" @expand="scroll()" @rated="msg.feedback=$event" @retry="retry" />
               </div>
@@ -93,6 +95,8 @@ import { Plus, Right, Service, Tickets, Top, RefreshLeft, Ticket, ShoppingCart, 
 import { useUserStore } from '@/stores/user'
 import { chatStream } from '@/api/chat'
 import request from '@/utils/request'
+import CartPlan from './chat/CartPlan.vue'
+import { acceptPlan } from '@/api/cartPlan'
 import AgentSteps from './chat/AgentSteps.vue'
 import ChatCards from './chat/ChatCards.vue'
 import ChatActions from './chat/ChatActions.vue'
@@ -191,6 +195,7 @@ async function ask(message) {
       reply.live.push(step)
       scroll()
     })
+    acceptPlan(messages.value,reply)
     if (reply.agent?.reason==='REVOKED') loadGuides()
     refresh().catch(() => {})
   } catch (e) {

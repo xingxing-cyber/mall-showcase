@@ -80,3 +80,28 @@ test('guide progress is live, but only a matching completed release can supply a
   assert.deepEqual(progress,[])
   assert.deepEqual(meta,{messageId:9})
 })
+
+test('only completed guide quotes or matching review events may present a cart plan', async t => {
+  const chunk = (name,value) => `event:${name}\ndata:${JSON.stringify({value})}\n\n`
+  const guide={id:4,version:2}, agent={...guide,reason:'DONE',name:'导购',rounds:2,steps:[],elapsedMs:25}
+  const item={skuId:2,spuId:1,name:'耳机',skuName:'黑',unitPrice:499,quantity:2}
+  const plan={id:37,state:'PENDING',items:[item],expiresAt:Date.now()+60000}
+  let payload,meta
+  t.mock.method(globalThis,'fetch',async () => new Response(payload,{headers:{'Content-Type':'text/event-stream'}}))
+  const run=(trace,p,done=true)=>{
+    payload=chunk('delta',JSON.stringify({cartPlan:plan}))+chunk('meta',{messageId:37,agent:trace,cartPlan:p})+(done?chunk('done','k'):'')
+    return chatStream({guide},'test',undefined,()=>{},undefined,m=>{meta=m})
+  }
+  await assert.rejects(run(agent,plan,false),/回复中断/)
+  assert.equal(meta,undefined)
+  await run(agent,{...plan,url:'unsafe',items:[{...item,operation:'untrusted'}]})
+  assert.deepEqual(meta.cartPlan,plan)
+  for(const p of [undefined,{...plan,id:30},{...plan,state:'AUTO'}, {...plan,items:[item,item]}, {...plan,items:[{...item,quantity:0}]}]) {
+    await run(agent,p)
+    assert.equal(meta.cartPlan,undefined)
+  }
+  await run({...agent,reason:'NO_QUOTE'},plan)
+  assert.equal(meta.cartPlan,undefined)
+  await run({...agent,reason:'CART_REVIEW'},{...plan,id:35})
+  assert.equal(meta.cartPlan.id,35)
+})

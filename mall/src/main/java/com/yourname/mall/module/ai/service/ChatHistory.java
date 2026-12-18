@@ -3,6 +3,9 @@ package com.yourname.mall.module.ai.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yourname.mall.module.agent.vo.AgentTrace;
+import com.yourname.mall.module.agent.service.AgentService;
+import com.yourname.mall.module.agent.service.CartPlanService;
+import com.yourname.mall.module.order.vo.SelectionItem;
 import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.ai.mapper.ChatHistoryMapper;
@@ -19,6 +22,7 @@ import java.util.*;
 public class ChatHistory {
     private final ChatHistoryMapper mapper;
     private final ChatCards cards;
+    private final CartPlanService plans;
     private final ObjectMapper json;
 
     public List<String> agentQuestions(Conversation chat, long agent, int version) {
@@ -69,6 +73,7 @@ public class ChatHistory {
             catch (JsonProcessingException e) { throw new IllegalStateException("导购摘要解析失败"); }
         }
         cards.attach(uid,id,null,replies);
+        plans.attach(uid,id,replies);
         return messages;
     }
 
@@ -89,16 +94,37 @@ public class ChatHistory {
         return new Conversation(uid,key,id,context);
     }
 
+    public record Review(String text,Map<String,Object> details) {}
+
+    @Transactional
+    public Review review(Conversation chat,String question,AgentService.Guide guide) {
+        CartPlanService.Plan plan=null;
+        if (chat.id()!=null) {
+            mapper.touch(chat.id(),chat.userId());
+            plan=plans.review(chat.userId(),chat.id(),mapper.lastAnswer(chat.id()),guide);
+        }
+        String text=plan==null ? "没有可直接沿用的试算清单，请先告诉我商品和数量，重新试算。"
+                : "PENDING".equals(plan.state()) ? "还没有加购。请核对下方规格和数量，点击「确认加购」后才会写入购物车。"
+                : "这份清单已处理或失效，请查看下方状态。需要新的清单请重新试算。";
+        var trace=new AgentTrace(guide.id(),guide.version(),guide.name(),"CART_REVIEW",0,0,List.of());
+        var details=save(chat,question,text,0,false,RagService.Evidence.ABSENT,List.of(),trace,List.of());
+        if (plan!=null) {
+            plans.move(plan.id(),(long)details.get("messageId"));
+            details.put("cartPlan",plan);
+        }
+        return new Review(text,details);
+    }
+
     // 只落完整的问答对；网络等待期间不持有数据库事务。
     @Transactional
     public Map<String,Object> save(Conversation chat, String question, String answer, int tokens, boolean localOrder,
                              RagService.Evidence evidence, List<Long> cardIds) {
-        return save(chat,question,answer,tokens,localOrder,evidence,cardIds,null);
+        return save(chat,question,answer,tokens,localOrder,evidence,cardIds,null,List.of());
     }
 
     @Transactional
     public Map<String,Object> save(Conversation chat, String question, String answer, int tokens, boolean localOrder,
-                                   RagService.Evidence evidence, List<Long> cardIds, AgentTrace trace) {
+                                   RagService.Evidence evidence, List<Long> cardIds, AgentTrace trace, List<SelectionItem> items) {
         Long id = chat.id();
         if (id == null) {
             String title = question.substring(0, question.offsetByCodePoints(0,Math.min(20,question.codePointCount(0,question.length()))));
@@ -116,6 +142,10 @@ public class ChatHistory {
             try { mapper.trace(message,trace.id(),trace.version(),json.writeValueAsString(trace)); }
             catch (JsonProcessingException e) { throw new IllegalStateException("导购摘要保存失败"); }
             result.put("agent",trace);
+            if (!items.isEmpty()) {
+                var plan=plans.offer(chat.userId(),id,message,trace,items);
+                if (plan!=null) result.put("cartPlan",plan);
+            }
         }
         if (!cardIds.isEmpty()) {
             cards.link(message,localOrder,cardIds);

@@ -11,12 +11,16 @@ import com.yourname.mall.module.product.entity.ProductSku;
 import com.yourname.mall.module.product.entity.ProductSpu;
 import com.yourname.mall.module.product.mapper.ProductSkuMapper;
 import com.yourname.mall.module.product.mapper.ProductSpuMapper;
+import com.yourname.mall.module.order.vo.SelectionItem;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -48,7 +52,11 @@ public class CartService {
         }
 
         Cart existing = cartMapper.lockItem(userId, dto.getSkuId());
-        long quantity = dto.getQuantity();
+        append(userId,sku,existing,dto.getQuantity());
+    }
+
+    private void append(long userId, ProductSku sku, Cart existing, int increment) {
+        long quantity = increment;
         if (existing != null && existing.getDeleted() == 0) quantity += existing.getQuantity();
         if (quantity > sku.getStock()) {
             throw BusinessException.of(ResultCode.STOCK_NOT_ENOUGH, "库存不足，当前仅剩 " + sku.getStock() + " 件");
@@ -60,10 +68,40 @@ public class CartService {
         Cart cart = new Cart();
         cart.setUserId(userId);
         cart.setSpuId(sku.getSpuId());
-        cart.setSkuId(dto.getSkuId());
-        cart.setQuantity(dto.getQuantity());
+        cart.setSkuId(sku.getId());
+        cart.setQuantity(increment);
         cart.setChecked(1);
         cartMapper.insert(cart);
+    }
+
+    public enum PlanResult { ADDED, CHANGED, STOCK_CHANGED, EXPIRED }
+
+    /** 只接受服务端试算快照。全量校验完才写第一行，调用者在同一事务内记录决策。 */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PlanResult addSelection(long user, List<SelectionItem> items, long expiresAt) {
+        var lines = items.stream().sorted(Comparator.comparingLong(SelectionItem::skuId)).toList();
+        if (lines.isEmpty() || lines.size()>10 || lines.stream().anyMatch(i -> i.quantity()<1 || i.quantity()>99)
+                || lines.stream().map(SelectionItem::skuId).distinct().count()!=lines.size()) return PlanResult.CHANGED;
+        var carts = new HashMap<Long,Cart>();
+        for (var line : lines) carts.put(line.skuId(),cartMapper.lockItem(user,line.skuId()));
+        var skus = skuMapper.selectList(Wrappers.<ProductSku>lambdaQuery()
+                .in(ProductSku::getId,lines.stream().map(SelectionItem::skuId).toList())
+                .orderByAsc(ProductSku::getId).last("FOR SHARE"));
+        if (skus.size()!=lines.size()) return PlanResult.CHANGED;
+        for (int i=0;i<lines.size();i++) {
+            var line = lines.get(i);
+            var sku = skus.get(i);
+            if (sku.getId()!=line.skuId() || sku.getSpuId()!=line.spuId() || !line.skuName().equals(sku.getSkuName())
+                    || !Objects.equals(line.attrs(),sku.getAttrs()) || line.unitPrice().compareTo(sku.getPrice())!=0
+                    || !line.name().equals(cartMapper.visibleName(line.spuId()))) return PlanResult.CHANGED;
+            var cart = carts.get(line.skuId());
+            long current = cart==null || cart.getDeleted()!=0 ? 0 : cart.getQuantity();
+            if (sku.getStock()!=line.stock() || current+line.quantity()>sku.getStock()) return PlanResult.STOCK_CHANGED;
+        }
+        // 等待购物车、商品行锁也可能耗尽有效期。
+        if (System.currentTimeMillis()>=expiresAt) return PlanResult.EXPIRED;
+        for (int i=0;i<lines.size();i++) append(user,skus.get(i),carts.get(lines.get(i).skuId()),lines.get(i).quantity());
+        return PlanResult.ADDED;
     }
 
     /**

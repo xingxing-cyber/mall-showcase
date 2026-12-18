@@ -47,6 +47,9 @@ public class ChatService {
         if n==1 then redis.call('EXPIRE',KEYS[1],60) end
         return n
         """,Long.class);
+    // 仅接续上一份清单；自然语言不是授权，不能触发写入。含新商品、数量的需求走新试算。
+    private static final java.util.regex.Pattern REVIEW = java.util.regex.Pattern.compile(
+            "(?:这个搭配不错|就这个|就这套|可以|好的|好)?[，,。！!]*(?:请|麻烦)?(?:帮我|给我|替我|我要)?(?:把)?(?:这套|这些|这个|这两件|刚才的|上面的|这份清单|这个搭配)?(?:都|全部|一起|直接)?(?:确认加购|加购|加[入到进]?购物车|放[入到进]购物车)(?:吧|一下|了)?[。！!]*");
     private final ModelSettings modelSettings;
     private final AgentService agents;
     private final AgentRunner runner;
@@ -92,6 +95,10 @@ public class ChatService {
         if (query != null && !config.enabled()) return localOrder(chat,question,query);
         if (input.guide()!=null) {
             var binding = agents.bind(input.guide().id(),input.guide().version());
+            if (REVIEW.matcher(question.replaceAll("\\s+","")).matches()) {
+                var review=history.review(chat,question,binding.guide());
+                return new Turn(chat.key(),new StringBuilder(review.text()),Flux.just(review.text()),review.details());
+            }
             // 搭配请求本身可包含“运费、优惠券”，不要误路由到售后 FAQ。
             if (!rag.guidePolicy(question)) return guide(chat,question,binding,progress);
             if (binding.config().indexId()==null || !binding.config().indexId().equals(config.indexId()))
@@ -132,7 +139,7 @@ public class ChatService {
                 .publishOn(Schedulers.boundedElastic())
                 .map(done -> {
                     details.putAll(history.save(chat,question,done.text(),done.tokens(),false,
-                            RagService.Evidence.ABSENT,done.skuIds(),done.trace()));
+                            RagService.Evidence.ABSENT,done.skuIds(),done.trace(),done.items()));
                     answer.append(done.text());
                     return done.text();
                 });

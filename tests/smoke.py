@@ -1065,6 +1065,86 @@ def agent_center(index_id, embedding_id):
     return path
 
 
+def cart_plans(guide,toggle):
+    # Run against a disposable fixture; no changes to demo inventory.
+    product=dict(categoryId=11,name='组合文具',status=1,skus=[
+        dict(skuName='铅笔',stock=10,price=2.5,attrs={'颜色':'黑'}),dict(skuName='本子',stock=4,price=8)])
+    path='admin/products/'+str(api('admin/products',admin,product))
+    variants=sorted(api(path,admin)['skus'],key=lambda s:s['id'])
+    for v,item in zip(variants,product['skus']): item.update(id=v['id'],originalStock=item['stock'])
+    a,b=[v['id'] for v in variants]
+    buyer=login('cartagent')
+    def ask(key='',text='帮我加购组合文具，铅笔一支，本子两本'):
+        return api('ai/chat',buyer,dict(message=text,guide=guide,sessionKey=key))
+    def url(plan): return 'ai/cart-plans/'+str(plan['id'])
+    def decide(plan,action='confirm'): return api(url(plan)+'/'+action,buyer,{})['state']
+    def cart(): return {i['skuId']:i['quantity'] for i in api('cart',buyer)}
+    q=ask()
+    plan=q['cartPlan']
+    assert plan['state']=='PENDING' and plan['id']==q['messageId'] and not cart(),q
+    assert [(i['skuId'],i['quantity'],i['unitPrice']) for i in plan['items']]==[(a,1,2.5),(b,2,8)]
+    api(url(plan),code=401)
+    api(url(plan),other,code=1004)
+    api(url(plan)+'/confirm',other,{},code=1004)
+    api(url(plan)+'/confirm',buyer,dict(items=[],userId=1),code=1001)
+    events=api('ai/chat/stream',buyer,dict(message='这个搭配不错，帮我加入购物车吧。',guide=guide,sessionKey=q['sessionKey']),stream=True)
+    assert 'event:step' not in events and '"cartPlan"' in events
+    follow=next(json.loads(block.split('data:',1)[1])['value'] for block in events.replace('\r','').split('\n\n') if block.startswith('event:meta'))
+    assert follow['cartPlan']==plan and follow['agent']['rounds']==0 and not cart(),follow
+    history='ai/sessions/'+q['sessionKey']+'/messages'
+    assert api(history,buyer)[1]['planMoved']
+    assert [m['cartPlan'] for m in api(history,buyer) if 'cartPlan' in m]==[plan]
+    api('cart',buyer,dict(skuId=a,quantity=1))
+    with ThreadPoolExecutor(6) as pool:
+        assert list(pool.map(lambda _:decide(plan),range(6)))==['ADDED']*6
+    assert decide(plan,'decline')=='ADDED' and cart()=={a:2,b:2}
+    assert api(history,buyer)[-1]['cartPlan']['state']=='ADDED'
+    assert ask(q['sessionKey'],'确认加购')['cartPlan']['state']=='ADDED' and cart()=={a:2,b:2}
+    assert 'cartPlan' not in ask(text='帮我加入购物车')
+    declined=ask()['cartPlan']
+    assert decide(declined,'decline')==decide(declined)=='DECLINED' and cart()=={a:2,b:2}
+    prev=ask()
+    replacement=ask(prev['sessionKey'])['cartPlan']
+    assert decide(prev['cartPlan'])=='REPLACED'
+    api('cart',buyer,dict(skuId=b,quantity=1))
+    assert decide(replacement)=='STOCK_CHANGED' and cart()=={a:2,b:3}
+    buyer=login('cartrace')
+    simultaneous=ask()['cartPlan']
+    with ThreadPoolExecutor(2) as pool:
+        states=list(pool.map(lambda action:decide(simultaneous,action),['confirm','decline']))
+    assert states[0]==states[1] and states[0] in ('ADDED','DECLINED'),states
+    assert cart()==({a:1,b:2} if states[0]=='ADDED' else {})
+    quote=ask()
+    unrelated=ask(quote['sessionKey'],'耳机有哪些')
+    assert 'cartPlan' not in unrelated and 'cartPlan' not in ask(quote['sessionKey'],'加购')
+    buyer=login('cartstale')
+    stale=ask()['cartPlan']
+    product['skus'][1]['price']=9
+    api(path,admin,product,'PUT')
+    assert decide(stale)=='CHANGED' and not cart()
+    stale=ask()['cartPlan']
+    api('admin/inventory',admin,dict(changes=[dict(id=b,originalStock=4,stock=3)]),'PUT')
+    assert decide(stale)=='STOCK_CHANGED' and not cart()
+    stale=ask()['cartPlan']
+    product['skus'][1].update(originalStock=3,stock=3)
+    product['skus'][0]['attrs']={'颜色':'白'}
+    api(path,admin,product,'PUT')
+    assert decide(stale)=='CHANGED' and not cart()
+    expired=ask()['cartPlan']
+    assert 0 < expired['expiresAt']/1000-time.time() <= 5.1
+    time.sleep(5.1)
+    assert api(url(expired),buyer)['state']=='EXPIRED' and decide(expired)=='EXPIRED' and not cart()
+    revoked=ask()['cartPlan']
+    toggle(4,False)
+    toggle(5)
+    assert decide(revoked)=='REVOKED' and not cart()
+    pending=ask()['cartPlan']
+    api(path,admin,dict(product,status=0),'PUT')
+    assert decide(pending)=='CHANGED' and not cart()
+    api(path,admin,method='DELETE')
+    print('PASS cart plans: user confirmation, pure follow-up, concurrent replay, rejection, replacement, expiry, revocation and atomic SKU checks')
+
+
 def guide_flow(index_id,private):
     root='admin/agents'
     center=api(root,admin)
@@ -1114,8 +1194,9 @@ def guide_flow(index_id,private):
         for q,reason in [('越权','DENIED'),('伪造','UNVERIFIED'),('重复','REPEATED'),('无商品','NO_MATCH'),('无依据','NO_EVIDENCE'),('故障','MODEL_ERROR'),('试算耳机','NO_QUOTE')]:
             r=ask(q)
             assert r['agent']['reason']==reason and not r.get('products'),(q,r)
+        cart_plans(guide,toggle)
         buyer=login('guidelimits')
-        rev=4
+        rev=6
         for limits,text,reason in [(dict(maxSteps=1),question,'STEP_LIMIT'),(dict(maxTokens=5),'耳机','TOKEN_LIMIT'),(dict(timeoutSeconds=1),'慢响应','TIMEOUT')]:
             api(path,admin,dict(config=dict(config,**limits),revision=rev),'PUT')
             assert api('ai/guides',buyer)[0]['version']==guide['version']

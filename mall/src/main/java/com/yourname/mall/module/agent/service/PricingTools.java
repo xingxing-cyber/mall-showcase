@@ -4,7 +4,7 @@ import com.yourname.mall.module.agent.dto.ToolInputs.*;
 import com.yourname.mall.module.agent.tool.ReadTool;
 import com.yourname.mall.module.benefit.service.BenefitService.Coupon;
 import com.yourname.mall.module.order.service.OrderService;
-import com.yourname.mall.module.order.service.OrderService.SelectionItem;
+import com.yourname.mall.module.order.vo.SelectionItem;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Service;

@@ -22,7 +22,7 @@ public interface ChatHistoryMapper {
         SELECT q.content FROM ai_chat_message q JOIN ai_chat_message a ON a.session_id=q.session_id AND a.id=(
           SELECT MIN(next.id) FROM ai_chat_message next WHERE next.session_id=q.session_id AND next.id>q.id)
         JOIN ai_agent_trace t ON t.message_id=a.id
-        WHERE q.session_id=#{session} AND q.role='agent_user' AND t.agent_id=#{agent} AND t.version=#{version}
+        WHERE q.session_id=#{session} AND q.role='agent_user' AND JSON_UNQUOTE(JSON_EXTRACT(t.summary,'$.reason'))!='CART_REVIEW' AND t.agent_id=#{agent} AND t.version=#{version}
         ORDER BY q.id DESC LIMIT 4
         """)
     List<String> agentQuestions(@Param("session") long session, @Param("agent") long agent, @Param("version") int version);

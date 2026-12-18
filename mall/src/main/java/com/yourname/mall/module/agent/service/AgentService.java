@@ -8,6 +8,7 @@ import com.yourname.mall.module.admin.service.OperationLog;
 import com.yourname.mall.module.ai.service.ModelSettings;
 import com.yourname.mall.module.agent.dto.AgentConfig;
 import com.yourname.mall.module.agent.mapper.AgentMapper;
+import com.yourname.mall.module.agent.mapper.CartPlanMapper;
 import com.yourname.mall.module.agent.mapper.AgentMapper.Row;
 import com.yourname.mall.module.agent.vo.AgentCenter;
 import com.yourname.mall.module.agent.vo.AgentCenter.*;
@@ -21,6 +22,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AgentService {
     private final AgentMapper mapper;
+    private final CartPlanMapper plans;
     private final AgentBindings bindings;
     private final OperationLog logs;
     private final ObjectMapper json;
@@ -87,6 +89,11 @@ public class AgentService {
         logs.record("智能体","更新草稿","#"+id);
     }
 
+    private void withdraw(long id) {
+        mapper.withdraw(id);
+        plans.revoke(id);
+    }
+
     /** 回滚也追加一个版本，不覆盖草稿，不复用旧版本号，不自动启用。 */
     @Transactional
     public void publish(long id, long revision, Integer from) {
@@ -98,7 +105,7 @@ public class AgentService {
         bindings.options().require(config,false);
         if (row.active()!=null && config.equals(decode(row.active()))) throw invalid("与当前版本相同，无需发布");
         int version = row.published()+1;
-        mapper.withdraw(id);
+        withdraw(id);
         mapper.publish(id,version,text,from);
         mapper.update(id,row.draft(),version,row.enabled(),false);
         logs.record("智能体",from==null ? "发布版本" : "回滚版本","#"+id+" V"+version+(from==null ? "" : " ← V"+from));
@@ -111,7 +118,7 @@ public class AgentService {
             if (row.active()==null) throw invalid("请先发布一个版本");
             bindings.options().require(decode(row.active()),false);
         }
-        if (!input.enabled()) mapper.withdraw(id);
+        if (!input.enabled()) withdraw(id);
         mapper.update(id,row.draft(),row.published(),input.enabled(),false);
         logs.record("智能体",input.enabled() ? "启用" : "停用","#"+id);
     }
@@ -129,7 +136,7 @@ public class AgentService {
             if (!config.tools().containsAll(List.of("searchProducts","calculateOrderPrice")))
                 throw invalid("买家导购至少需要商品搜索和结算试算权限，请修改后重新发布");
             mapper.expose(id,row.published());
-        } else mapper.withdraw(id);
+        } else withdraw(id);
         mapper.update(id,row.draft(),row.published(),row.enabled(),false);
         logs.record("智能体",input.enabled()?"开放买家导购":"撤下买家导购","#"+id+" V"+row.published());
     }

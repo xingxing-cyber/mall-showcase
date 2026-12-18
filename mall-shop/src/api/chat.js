@@ -1,3 +1,5 @@
+import { safeCartPlan } from './cartPlan.js'
+
 const count = value => Number.isSafeInteger(value) && value >= 0
 function safeStep(data) {
   if (!data) return
@@ -49,7 +51,13 @@ export async function chatStream(question, token, signal, onText, onSources, onM
           // 只接收服务端专用事件；正文、引用和未知字段不能覆盖角色或生成操作。
           meta = { messageId: text.messageId }
           const trace=safeTrace(text.agent,question.guide)
-          if (trace) meta.agent=trace
+          if (trace) {
+            meta.agent=trace
+            const plan=safeCartPlan(text.cartPlan)
+            if (plan && (trace.reason==='CART_REVIEW' || (trace.reason==='DONE' && plan.id===meta.messageId))) {
+              meta.cartPlan=plan
+            }
+          }
           if (Array.isArray(text.products)) meta.products = text.products
           if (Array.isArray(text.orders)) meta.orders = text.orders
         }

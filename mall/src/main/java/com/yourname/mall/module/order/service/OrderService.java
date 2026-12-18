@@ -34,6 +34,7 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import com.yourname.mall.module.order.vo.SelectionItem;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -159,15 +160,13 @@ public class OrderService {
         return order;
     }
 
-    private record Basket(List<OrderItem> items, BigDecimal total) {}
+    private record Basket(List<OrderItem> items, BigDecimal total, Map<Long, ProductSku> skus) {}
 
     @Transactional(readOnly=true)
     public BenefitService.Quote quote(Long userId, OrderCreateDTO dto) {
         return benefits.preview(userId,basket(userId,dto,false).total,dto,store.current().freight());
     }
 
-    public record SelectionItem(long skuId, String name, String skuName, int quantity,
-                                BigDecimal unitPrice, BigDecimal subtotal) {}
     public record SelectionQuote(List<SelectionItem> items, BenefitService.Quote price) {}
 
     /** 只读选品试算。与下单共用商品快照和权益算法，但不写购物车、不锁库存、不占用券。 */
@@ -183,7 +182,8 @@ public class OrderService {
         dto.setPoints(points);
         var price = benefits.preview(userId,basket.total,dto,store.current().freight());
         return new SelectionQuote(basket.items.stream().map(i -> new SelectionItem(i.getSkuId(),i.getProductName(),
-                i.getSkuName(),i.getQuantity(),i.getPrice(),i.getTotalPrice())).toList(),price);
+                i.getSkuName(),i.getQuantity(),i.getPrice(),i.getTotalPrice(),i.getSpuId(),
+                basket.skus.get(i.getSkuId()).getStock(),basket.skus.get(i.getSkuId()).getAttrs())).toList(),price);
     }
 
     private Basket basket(Long userId, OrderCreateDTO dto, boolean lock) {
@@ -243,7 +243,7 @@ public class OrderService {
             items.add(item);
         }
 
-        return new Basket(items,totalAmount);
+        return new Basket(items,totalAmount,skuMap);
     }
 
     /** 解析结算行：购物车模式或立即购买模式 */

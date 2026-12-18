@@ -98,3 +98,7 @@ flowchart LR
 ```
 
 [执行规则和演示](guide.md)。每次任务的中间状态只在请求内保留，`ai_agent_store` 绑定当前对外版本，`ai_agent_trace` 按回复关联脱敏摘要。支持历史查看，不支持任务恢复或自动写入。
+
+## 买家确认与购物车事务（C4）
+
+`AgentRunner` 返回试算明细 → `ChatHistory` 保存问答和 `ai_cart_plan` → 买家核对 [CartPlan.vue](../mall-shop/src/components/chat/CartPlan.vue) → `CartPlanController` → `CartPlanService` 锁定本人任务 → `CartService` 复核整组后写购物车 → 同事务落终态。只有应用确认接口能执行清单，不把它注册成模型工具。详见[加购确认和幂等](cart-confirmation.md)。

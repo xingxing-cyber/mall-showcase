@@ -44,6 +44,12 @@ class Model(BaseHTTPRequestHandler):
         if '越权' in question: call('checkStock',skuId=5)
         elif '伪造' in question: call('calculateOrderPrice',items=[dict(skuId=5,quantity=1)])
         elif '重复' in question: call('searchProducts',keyword='耳机')
+        elif '组合文具' in question:
+            if not results: call('searchProducts',keyword='组合文具')
+            elif len(results)==1:
+                variants=sorted(results[0][0]['variants'],key=lambda v:v['skuId'])
+                call('calculateOrderPrice',items=[dict(skuId=v['skuId'],quantity=i+1) for i,v in enumerate(variants)])
+            else: assert len(results[1]['items'])==2
         elif '搭配' in question:
             if not results:
                 call('searchProducts',keyword='笔记本',maxPrice=6000)
@@ -75,7 +81,7 @@ class Model(BaseHTTPRequestHandler):
         self.send_header('Content-Type','application/json')
         self.end_headers()
         try: self.wfile.write(json.dumps(data).encode())
-        except (ConnectionResetError,BrokenPipeError): pass
+        except (ConnectionResetError,ConnectionAbortedError,BrokenPipeError): pass
 
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
@@ -290,7 +296,7 @@ def run(tmp, jar=JAR):
             env.update(MYSQL_HOST=HOST, MYSQL_PORT='33481', MYSQL_USER='root', MYSQL_DB='mall',
                        SPRING_DATASOURCE_PASSWORD='', SPRING_DATA_REDIS_PASSWORD='', REDIS_HOST=HOST,
                        REDIS_PORT='15393', AI_API_KEY='test-only', AI_BASE_URL='http://127.0.0.1:18493',
-                       MALL_AI_REQUESTS_PER_MINUTE='8', AI_MODEL='mock', SERVER_PORT='18392', SERVER_ADDRESS=HOST,
+                       MALL_AGENT_CART_PLAN_SECONDS='5', MALL_AI_REQUESTS_PER_MINUTE='8', AI_MODEL='mock', SERVER_PORT='18392', SERVER_ADDRESS=HOST,
                        MALL_ADMIN_PASSWORD='isolated-' + secrets.token_hex(10), JWT_SECRET=secrets.token_hex(32),
                        MALL_PAY_SECRET=secrets.token_hex(32), SPRING_PROFILES_ACTIVE='prod',
                        MYSQL_PASSWORD='', REDIS_PASSWORD='', LOGGING_FILE_NAME=str(tmp / 'app.log'),
