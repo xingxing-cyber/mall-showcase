@@ -71,7 +71,11 @@ flowchart TD
 - **工具**：[ShoppingTools](../mall/src/main/java/com/yourname/mall/module/ai/service/ShoppingTools.java) 每次模型尝试创建独立实例，最多查 4 次；只返回在售、有货、满足预算的规格。由数据库查询结果生成 SKU 关联，不从生成文本解析动作。
 - **历史和卡片**：[ChatHistory](../mall/src/main/java/com/yourname/mall/module/ai/service/ChatHistory.java) 在成功完成后成对写入消息，读取时批量装配卡片与仍可见的引用。[SSE 解析](../mall-shop/src/api/chat.js) 按 `delta` 追加正文，收到 `done` 才展示缓存的 `sources` / `meta`。[商品卡](../mall-shop/src/components/chat/ChatCards.vue) 由买家选择与点击，复核价格后调用购物车接口，不是模型执行写入。
 
-## 下一步设计（尚未实现）
+## 智能体管理（C1）
+
+[管理端](../mall-admin/src/agent/AiAgents.vue) → `AgentController` → `AgentService` → `AgentMapper`。`AgentBindings` 从现有模型和知识服务筛选可用引用，`AgentService` 在事务里维护草稿、发布快照与操作日志。调试入口仅执行本地只读查询，和买家端 `ChatService` 相互独立。见[版本生命周期、校验规则和演示](agents.md)。
+
+## 下一步：将配置接入执行器（尚未实现）
 
 ```mermaid
 flowchart LR

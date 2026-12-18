@@ -7,7 +7,7 @@ from pathlib import Path
 DB = Path(__file__).resolve().parents[1] / 'mall/src/main/resources/db'
 MIGRATIONS = (
     'phase1.sql', 'phase2a.sql', 'phase2b.sql', 'phase3a.sql', 'phase3b.sql',
-    'phase4a.sql', 'phase4b1.sql', 'phase4b2.sql', 'phase4b3.sql', 'phase4b5.sql',
+    'phase4a.sql', 'phase4b1.sql', 'phase4b2.sql', 'phase4b3.sql', 'phase4b5.sql', 'phase4c1.sql',
 )
 
 

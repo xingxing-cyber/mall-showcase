@@ -1,0 +1,128 @@
+<template>
+  <el-skeleton v-if="loading" :rows="5" animated />
+  <el-empty v-else-if="!center" description="无法加载智能体"><el-button @click="load">重试</el-button></el-empty>
+  <template v-else>
+    <header class="bar">
+      <div><h2>智能体管理 <small>{{ center.agents.length }}</small></h2>
+        <p>在这里配置角色、发布版本和调试工具。启用仅开放后台调试，不会替换买家端客服。</p></div>
+      <div class="actions">
+        <el-button :icon="Refresh" circle aria-label="刷新智能体" :disabled="busy" @click="load" />
+        <el-button type="primary" :icon="Plus" :disabled="busy" @click="edit()">新建智能体</el-button>
+      </div>
+    </header>
+    <div v-if="!center.agents.length" class="starter panel">
+      <div class="intro"><span>快速开始</span><h2>选择第一个角色</h2><p>模板只会填充草稿，你可以先修改，再决定是否保存。</p></div>
+      <button v-for="key in ['shop','support']" :key="key" @click="edit(null,key)">
+        <i>{{ avatars[key] }}</i><strong>{{ newDraft(center,key).name }}</strong>
+        <p>{{ newDraft(center,key).description }}</p><b>使用模板 →</b>
+      </button>
+    </div>
+    <div v-else class="grid" v-loading="busy">
+      <article v-for="row in center.agents" :key="row.id" class="panel card">
+        <div class="identity">
+          <i>{{ avatars[row.draft.avatar] }}</i>
+          <div><h3>{{ row.draft.name }}</h3><small>{{ row.published ? `已发布 V${row.published}` : '尚未发布' }}{{ row.changed && row.published ? ' · 草稿有改动' : '' }}</small></div>
+          <el-tag :type="status(row).type" round>{{ status(row).label }}</el-tag>
+        </div>
+        <p>{{ row.draft.description || '暂无角色描述' }}</p>
+        <dl>
+          <dt>草稿模型</dt><dd>{{ modelLabel(center,row.draft.modelRef) }}</dd>
+          <dt>知识库</dt><dd>{{ knowledgeLabel(center,row.draft.indexId) }}</dd>
+          <dt>工具权限</dt><dd>{{ row.draft.tools.length ? row.draft.tools.map(key=>center.tools.find(t=>t.key===key)?.label || key).join('、') : '未授权工具' }}</dd>
+        </dl>
+        <p v-if="row.publishedName && row.publishedName!==row.draft.name">发布名称：{{ row.publishedName }}</p>
+        <p v-if="row.problems.length" class="issue">V{{ row.published }}：{{ row.problems.join('；') }}</p>
+        <footer class="actions">
+          <el-button type="primary" plain size="small" @click="edit(row)">编辑草稿</el-button>
+          <el-button v-if="row.changed" link type="primary" @click="publish(row)">发布</el-button>
+          <el-button v-if="row.published" link @click="history=row">版本</el-button>
+          <el-button v-if="row.enabled" link :disabled="!!row.problems.length" @click="debug=row">调试</el-button>
+          <el-button v-if="row.published" link :disabled="!row.enabled && !!row.problems.length" @click="toggle(row)">{{ row.enabled?'停用':'启用' }}</el-button>
+          <el-button v-if="!row.enabled" link type="danger" @click="remove(row)">删除</el-button>
+        </footer>
+      </article>
+    </div>
+    <AgentEditor v-if="editor" :center="center" :entry="editor" @close="editor=null" @saved="editor=null;load()" />
+    <AgentHistory v-if="history" :row="history" :center="center" :busy="busy" @close="history=null" @rollback="rollback" />
+    <AgentDebug v-if="debug" :row="debug" :center="center" @close="debug=null" />
+  </template>
+</template>
+<script setup>
+import { onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Plus, Refresh } from '@element-plus/icons-vue'
+import { api, confirm } from '../api'
+import { avatars, url, newDraft, modelLabel, knowledgeLabel, status } from './agent'
+import AgentEditor from './AgentEditor.vue'
+import AgentDebug from './AgentDebug.vue'
+import AgentHistory from './AgentHistory.vue'
+
+const center=ref(null), loading=ref(true), busy=ref(false)
+const editor=ref(null), history=ref(null), debug=ref(null)
+async function load(){
+  loading.value=true
+  try { center.value=await api.get(url) }
+  catch { center.value=null } finally { loading.value=false }
+}
+function edit(row=null, template='') {
+  editor.value={row,config:row?.draft || newDraft(center.value,template)}
+}
+async function change(text, request, done) {
+  if (busy.value || !await confirm(text)) return
+  busy.value=true
+  try {
+    await request()
+    history.value=null
+    ElMessage.success(done)
+    await load()
+  } catch { /* 请求层显示错误，保留当前界面 */ } finally { busy.value=false }
+}
+function publish(row) {
+  const note=row.enabled?'启用中的版本会切换到新配置。':'发布后需手动启用才能调试该版本。'
+  change(`将「${row.draft.name}」的草稿发布为 V${row.published+1}？${note}`,
+    ()=>api.post(`${url}/${row.id}/publish`,{revision:row.revision}), '已发布新版本')
+}
+function toggle(row) {
+  const label=row.enabled?'停用':'启用'
+  change(`确认${label}「${row.publishedName}」V${row.published}？不会改变买家端客服。`,
+    ()=>api.put(`${url}/${row.id}/enabled`,{revision:row.revision,enabled:!row.enabled}),`已${label}`)
+}
+function remove(row) {
+  change(`删除「${row.draft.name}」？删除后将不能再从管理中心访问草稿和历史版本。`,
+    ()=>api.delete(`${url}/${row.id}`,{params:{revision:row.revision}}),'已删除智能体')
+}
+function rollback(version) {
+  const row=history.value
+  change(`用 V${version} 的配置发布 V${row.published+1}？当前草稿会保留，启停状态不变。`,
+    ()=>api.post(`${url}/${row.id}/rollback/${version}`,{revision:row.revision}),'已回滚并生成新版本')
+}
+onMounted(load)
+</script>
+<style scoped>
+.bar,.actions,.identity { display:flex; align-items:center; gap:12px }
+.bar,.actions { flex-wrap:wrap }
+.bar { margin:24px 0 20px; justify-content:space-between }
+.actions .el-button { margin:0 }
+small,p,dt { font-size:13px; color:var(--muted); font-weight:400; line-height:1.65 }
+p { margin:6px 0 0; overflow-wrap:anywhere }
+h2 small { background:var(--tint); padding:2px 9px; border-radius:20px; color:var(--accent) }
+.grid,.starter { display:grid; gap:18px; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)) }
+.starter { padding:clamp(20px,3.2vw,48px); grid-template-columns:repeat(3,minmax(0,1fr)); background:linear-gradient(125deg,var(--tint),white 65%) }
+.intro { align-self:center; padding-right:10px }
+.intro span,b { font-size:13px; color:var(--accent) }
+.intro h2 { margin:12px 0; font-size:23px }
+.starter button { display:grid; text-align:left; background:white; border:1px solid var(--line); border-radius:16px; padding:22px; color:var(--ink); cursor:pointer; transition:box-shadow .2s,border-color .2s }
+.starter button:hover { border-color:var(--accent); box-shadow:0 8px 24px #243c6810 }
+strong { font-size:16px; margin-top:18px }
+b { align-self:end; margin-top:22px }
+i { display:grid; place-items:center; width:46px; height:46px; border-radius:14px; background:var(--tint); font-size:24px; font-style:normal; flex:none }
+.card { display:flex; flex-direction:column; gap:10px }
+h3 { font-size:16px; overflow-wrap:anywhere; margin-bottom:3px }
+.identity .el-tag { margin-left:auto; flex:none }
+dl { display:grid; grid-template-columns:65px 1fr; gap:8px; background:var(--soft); padding:14px; border-radius:12px; font-size:13px; line-height:1.65; margin:4px 0 12px }
+dd { overflow-wrap:anywhere }
+footer { margin-top:auto; border-top:1px solid var(--line); padding-top:16px }
+.issue { color:var(--el-color-danger) }
+@media(max-width:1000px){.starter { grid-template-columns:1fr 1fr }.intro { grid-column:1/-1 }}
+@media(max-width:620px){.starter { grid-template-columns:1fr }}
+</style>

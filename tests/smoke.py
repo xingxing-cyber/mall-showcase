@@ -87,6 +87,7 @@ api('admin/statistics',ops)
 api('admin/products',ops)
 api('admin/staff',ops,code=403)
 api('admin/ai-settings',ops,code=403)
+api('admin/agents',ops,code=403)
 api('admin/knowledge',ops,code=403)
 api('admin/knowledge/rag',ops,code=403)
 api('admin/knowledge/rag/logs',ops,code=403)
@@ -916,6 +917,77 @@ def knowledge_search():
 knowledge_search()
 
 
+def agent_center(index_id, embedding_id):
+    root='admin/agents'
+    api(root,code=401)
+    api(root,user,code=403)
+    api(root,user,{},code=403)
+    center=api(root,admin)
+    assert center['agents']==[] and center['knowledge']['indexId']==index_id
+    assert not any(k in str(center) for k in ('encryptedKey','endpoint','apiKey','mock-managed'))
+    assert not any(m['ref'].startswith(str(embedding_id)+':') for m in center['models'])
+    calls=settings+'/calls?knowledge=true'
+    before=api(calls,admin)['total']
+    config=dict(name='导购',description='选购商品',avatar='shop',prompt='agent-only-private-prompt',
+                modelRef=center['models'][0]['ref'],indexId=index_id,tools=['searchProducts'],
+                maxSteps=6,maxTokens=2048,timeoutSeconds=30)
+    for bad in [dict(name=' '),dict(avatar='bad'),dict(maxSteps=13),dict(timeoutSeconds=0),dict(maxTokens=32769),
+                dict(modelRef='unknown'),dict(indexId=index_id+123),dict(tools=['refund']),dict(tools=['searchProducts']*2)]:
+        api(root,admin,dict(config,**bad),code=1001)
+    path=root+'/'+str(api(root,admin,dict(config,modelRef=None)))
+    def read(): return api(root,admin)['agents'][0]
+    def change(rev): return dict(revision=rev)
+    def debug(v): return dict(version=v,keyword='耳机')
+    assert read()['published']==0 and not read()['enabled']
+    api(path+'/enabled',admin,dict(revision=1,enabled=True),'PUT',code=1001)
+    api(path+'/publish',admin,change(1),code=1001)
+    api(root+'/preview',admin,dict(config=dict(config,tools=[]),keyword='耳机'),code=1001)
+    preview=api(root+'/preview',admin,dict(config=config,keyword='耳机'))
+    assert preview['version']==0 and preview['products'][0]['name']=='无线降噪耳机'
+    api(path,admin,dict(revision=1,config=config),'PUT')
+    api(path,admin,dict(revision=1,config=config),'PUT',code=1001)
+    with ThreadPoolExecutor(2) as pool:
+        results=list(pool.map(lambda _:api(path+'/publish',admin,change(2),code=(0,1001)),range(2)))
+    assert sorted(results)==[0,1001] and read()['revision']==3 and not read()['changed']
+    api(path+'/debug',admin,debug(1),code=1001)
+    api(path+'/enabled',admin,dict(revision=3,enabled=True),'PUT')
+    second=dict(config,tools=[],name='售后')
+    api(path,admin,dict(revision=4,config=second),'PUT')
+    assert read()['changed'] and read()['publishedName']=='导购'
+    assert api(path+'/debug',admin,debug(1))['config']==config
+    api(path+'/publish',admin,change(5))
+    api(path+'/publish',admin,change(6),code=1001)
+    api(path+'/debug',admin,debug(1),code=1001)
+    api(path+'/debug',admin,debug(2),code=1001)
+    assert api(path+'/debug',admin,dict(version=2))['config']==second
+    api(path+'/rollback/1',admin,change(6))
+    assert read()['draft']==second and read()['changed'] and read()['published']==3
+    assert api(path+'/debug',admin,debug(3))['config']==config
+    versions=api(path+'/versions',admin)
+    assert [v['version'] for v in versions]==[3,2,1] and versions[0]['restoredFrom']==1
+    assert api(path+'/versions?before=2',admin)==versions[2:]
+    assert not api('admin/logs?keyword=agent-only-private-prompt',admin)['total']
+    assert api('admin/logs?module='+quote('智能体'),admin)['total']==7
+    assert api(calls,admin)['total']==before
+    api(path+'?revision=7',admin,method='DELETE',code=1001)
+    print('PASS Agent permissions, draft, concurrent publication, snapshots, rollback, tool gates and local debug')
+    return path
+
+
+def agent_invalidated(path):
+    assert api('admin/agents',admin)['agents'][0]['problems']
+    api(path+'/debug',admin,dict(version=3),code=1001)
+    api(path+'/rollback/2',admin,dict(revision=7),code=1001)
+    api(path+'/enabled',admin,dict(revision=7,enabled=False),'PUT')
+    api(path+'/enabled',admin,dict(revision=8,enabled=True),'PUT',code=1001)
+    api(path+'?revision=7',admin,method='DELETE',code=1001)
+    api(path+'?revision=8',admin,method='DELETE')
+    api(path+'/versions',admin,code=1004)
+    api(path+'/debug',admin,dict(version=3),code=1004)
+    assert not api('admin/agents',admin)['agents']
+    print('PASS withdrawn knowledge fails closed; disabled agent can be archived')
+
+
 def hybrid_search():
     from pathlib import Path
     root='admin/knowledge'
@@ -999,6 +1071,7 @@ def hybrid_search():
     print('PASS offline benchmark, seven local cases, no publication or embedding required:',sum(r['before']['passed'] for r in report['cases']),'-> 7')
     active=api(rag,admin,publish,'PUT')
     api(rag,admin,publish,'PUT',code=1001)
+    agent=agent_center(active['indexId'],pid)
     buyer=login('ragbuyer')
     n=api(calls,admin)['total']
     order=api('ai/chat',buyer,dict(message='我现在有什么订单'))
@@ -1064,6 +1137,7 @@ def hybrid_search():
     assert '联系商家' in miss['content'] and 'sources' not in miss
     assert api(rag+'/logs',admin)[0]['outcome']=='MISS' and api(settings+'/calls',admin)['total']==before_chat
     disabled=api(rag,admin,dict(strict,enabled=False),'PUT')
+    agent_invalidated(agent)
     assert not any('sources' in m for m in api(history,owner))
     active=api(rag,admin,dict(publish,version=disabled['version']),'PUT')
     # 重建包含后来上传的文档；不能沿用管理员对旧索引的公开授权。
