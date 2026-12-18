@@ -2,3 +2,14 @@
 !pom.xml
 !src/
 !src/**
+# Match Git exclusions even for files placed inside src/.
+**/.env*
+**/*.local
+**/application-local.*
+**/application-override.*
+**/*.jks
+**/*.p12
+**/*.pem
+**/*.key
+**/*.keystore
+**/*.pfx

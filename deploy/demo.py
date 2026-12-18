@@ -11,6 +11,8 @@ from urllib.request import build_opener, ProxyHandler
 from urllib.error import URLError
 from urllib.parse import urlsplit
 
+from migrations import upgrades
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / '.mall-demo'
 STOP = DATA / 'stop'
@@ -127,26 +129,9 @@ def start():
                 """
             sp.run(client, input=(setup + sql).encode('utf8'), env=mysql_env, check=True)
             mysql_env['MYSQL_PWD'] = keys['db']
-        with (ROOT / 'mall/src/main/resources/db/phase1.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase2a.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase2b.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase3a.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase3b.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase4a.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase4b1.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase4b2.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase4b3.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
-        with (ROOT / 'mall/src/main/resources/db/phase4b5.sql').open('rb') as migration:
-            sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
+        for path in upgrades():
+            with path.open('rb') as migration:
+                sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
         redis = DATA / 'redis.conf'
         redis.write_text(f"bind {HOST}\nport 15394\nrequirepass {keys['redis']}\nsave \"\"\nmaxmemory 64mb\n",encoding='ascii')
         launch('redis', ['redis-server',str(redis)], 15394)

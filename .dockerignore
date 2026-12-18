@@ -10,3 +10,12 @@
 **/.env*
 **/.idea/
 **/.git/
+**/.npmrc
+**/*.local
+**/*.log
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/*.keystore
+**/*.pfx

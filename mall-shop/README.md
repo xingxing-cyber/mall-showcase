@@ -1,28 +1,9 @@
 # 商城前台（mall-shop）
 
-用户端 Vue 3 工程。对应设计文档 §2「前端」的商城前台部分。
-
-## 技术栈
-
-| 组件 | 版本 |
-|---|---|
-| Vue | 3.5 |
-| Vite | 6.4 |
-| Vue Router | 4.5 |
-| Pinia | 2.3 |
-| Element Plus | 2.9 |
-| Axios | 1.7 |
-
-## 启动
+Vue 3 + Vite + Pinia + Element Plus。先按[启动手册](../docs/setup.md)启动 API。以下命令在 `mall-shop/` 目录执行：
 
 ```bash
-# 1. 先确保后端在跑（8080）
-cd ../mall && java -jar target/mall-0.0.1-SNAPSHOT.jar
-
-# 2. 装依赖（首次）
-npm install --registry=https://registry.npmmirror.com
-
-# 3. 启动开发服务器
+npm ci
 npm run dev
 ```
 
@@ -52,7 +33,9 @@ npm run build     # 产物在 dist/
 
 ```
 src/
-├── api/index.js           所有接口定义，统一从这里调
+├── api/index.js           商品、交易等接口
+├── api/chat.js            客服 POST + SSE 事件解析
+├── components/chat/       消息排版、卡片及反馈
 ├── utils/request.js       axios 封装（token 注入、错误提示、401 跳转）
 ├── router/index.js        路由 + 登录守卫
 ├── stores/
@@ -93,7 +76,7 @@ src/
 
 - 购物车结算和立即购买共用地址弹窗，可新增、选择和删除当前用户的地址。
 - 已收货订单从详情页按商品评价；商品详情显示均分和分页评价列表。
-- 右下角智能客服使用带 Authorization 的 fetch POST 读取 SSE，支持停止、历史记录和续聊。配置见[根目录说明](../README.md)。
+- 右下角智能客服使用带 Authorization 的 fetch POST 读取 SSE，支持停止、历史记录和续聊。配置见[AI 说明](../docs/ai.md)。
 - 旧示例图片路径由 `src/utils/productImage.js` 映射到本地矢量图。
 
 ## 已实现：支付倒计时

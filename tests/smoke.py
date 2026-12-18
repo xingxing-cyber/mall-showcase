@@ -11,7 +11,9 @@ from urllib.request import Request, build_opener, ProxyHandler
 from urllib.error import HTTPError
 from urllib.parse import quote
 
-base = 'http://127.0.0.1:' + os.environ['SERVER_PORT'] + '/api/'
+if not __debug__ or os.getenv('MALL_TEST_ISOLATED') != '1' or os.getenv('SERVER_PORT') != '18392':
+    raise SystemExit('Use tests/verify.py --full or tests/run.py with assertions enabled; do not run smoke.py directly')
+base = 'http://127.0.0.1:18392/api/'
 client = build_opener(ProxyHandler({}))
 
 

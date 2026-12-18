@@ -12,6 +12,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from deploy.migrations import upgrades
+
 JAR = ROOT / 'mall/target/mall-0.0.1-SNAPSHOT.jar'
 HOST = '127.0.0.1'
 
@@ -150,8 +153,11 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n')
 
 
-def run(tmp):
+def run(tmp, jar=JAR):
+    if not __debug__:
+        sys.exit('Run tests without Python -O / PYTHONOPTIMIZE (assertions required)')
     processes = {}
+    verified_mysql = False
 
     def launch(name, cmd, port, env=None):
         with (tmp / (name + '.log')).open('wb') as log:
@@ -181,31 +187,15 @@ def run(tmp):
         actual = sp.check_output(client + ['-N', '-B', '-r', '-e', 'SELECT @@datadir'], text=True).strip()
         if not datadir.samefile(actual):
             raise RuntimeError('Test MySQL data directory mismatch, refusing to initialize')
+        verified_mysql = True
         with (ROOT / 'mall/src/main/resources/db/schema.sql').open('rb') as schema:
             sp.run(client, stdin=schema, check=True)
         for migration_index in range(2):  # 增量脚本需可重复执行
-            with (ROOT / 'mall/src/main/resources/db/phase1.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase2a.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase2b.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase3a.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase3b.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            if migration_index == 0:  # 模拟上一版已有启停状态和密文，验证升级不会重置它们
-                sp.run(client + ['mall','-e',"INSERT INTO ai_settings VALUES(1,0,'https://example.com','old','fixture-cipher')"],check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase4a.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase4b1.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase4b2.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase4b3.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
-            with (ROOT / 'mall/src/main/resources/db/phase4b5.sql').open('rb') as migration:
-                sp.run(client + ['mall'], stdin=migration, check=True)
+            for path in upgrades():
+                if migration_index == 0 and path.name == 'phase4a.sql':  # 模拟上一版已有启停状态和密文，验证升级不会重置它们
+                    sp.run(client + ['mall','-e',"INSERT INTO ai_settings VALUES(1,0,'https://example.com','old','fixture-cipher')"],check=True)
+                with path.open('rb') as migration:
+                    sp.run(client + ['mall'], stdin=migration, check=True)
             if migration_index == 0:  # 模拟服务处理过程中断；重跑迁移不能丢掉原文件
                 sp.run(client + ['mall','-e',"""
                     INSERT INTO knowledge_base(name) VALUES('migration');
@@ -252,9 +242,10 @@ def run(tmp):
                        MALL_PAY_SECRET=secrets.token_hex(32), SPRING_PROFILES_ACTIVE='prod',
                        MYSQL_PASSWORD='', REDIS_PASSWORD='', LOGGING_FILE_NAME=str(tmp / 'app.log'),
                        MALL_ORDER_TIMEOUT_SECONDS='15', MALL_ORDER_SCAN_INTERVAL_MS='500')
-            launch('api', ['java', '-Dfile.encoding=UTF-8', '-jar', str(JAR)], 18392, env)
+            launch('api', ['java', '-Dfile.encoding=UTF-8', '-jar', str(jar)], 18392, env)
             time.sleep(2)
-            sp.run([sys.executable, str(ROOT / 'tests/smoke.py')], env=env, check=True)
+            sp.run([sys.executable, '-X', 'utf8', str(ROOT / 'tests/smoke.py')],
+                   env=dict(env, MALL_TEST_ISOLATED='1'), check=True)
             counts=sp.check_output(client + ['mall','-NBr','-e',
                 "SELECT (SELECT COUNT(*) FROM knowledge_document),(SELECT COUNT(*) FROM knowledge_chunk),"
                 "(SELECT COUNT(*) FROM knowledge_index),(SELECT COUNT(*) FROM knowledge_vector),(SELECT COUNT(*) FROM ai_chat_source)"],text=True)
@@ -270,7 +261,7 @@ def run(tmp):
     finally:
         for name, proc in reversed(list(processes.items())):
             if proc.poll() is None:
-                if name == 'mysql':
+                if name == 'mysql' and verified_mysql:
                     sp.run(['mysqladmin', '--no-defaults', '-h' + HOST, '-P33481', '-uroot', 'shutdown'], timeout=15)
                 else:
                     proc.terminate()
