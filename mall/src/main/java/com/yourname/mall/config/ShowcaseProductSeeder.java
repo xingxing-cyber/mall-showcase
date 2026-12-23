@@ -38,7 +38,6 @@ public class ShowcaseProductSeeder implements ApplicationRunner {
         populator.setSqlScriptEncoding("UTF-8");
         populator.addScript(new ClassPathResource("db/showcase-seed-products.sql"));
         populator.execute(dataSource);
-        log.info("Showcase catalog seed applied (idempotent; existing products, stock and sales were preserved).");
+        log.info("Showcase catalog seed applied (idempotent; legacy sample content upgraded; stock and sales preserved).");
     }
 }
-

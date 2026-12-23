@@ -31,13 +31,23 @@
         {{ child === parent ? '全部' : child.name }}
       </button>
     </nav>
+    <div v-if="kinds.length" class="filters">
+      <nav aria-label="商品类型">
+        <span>类型</span>
+        <button v-for="k in ['', ...kinds]" :key="k" :aria-pressed="kind === k" @click="selectKind(k)">{{ k || '不限' }}</button>
+      </nav>
+      <nav v-if="features.length" aria-label="主打功能">
+        <span>主打功能</span>
+        <button v-for="f in ['', ...features]" :key="f" :aria-pressed="feature === f" @click="feature = f">{{ f || '不限' }}</button>
+      </nav>
+    </div>
     <div v-if="loading" class="grid" aria-label="正在加载商品">
       <el-skeleton v-for="n in 3" :key="n" animated><template #template><el-skeleton-item variant="image" class="photo" /></template></el-skeleton>
     </div>
     <div v-else-if="products.length" class="grid">
       <router-link v-for="p in products" :key="p.id" class="product" :to="`/products/${p.id}`">
         <div class="photo" :data-image="productImage(p.mainImage)">
-          <el-image :src="productImage(p.mainImage)" fit="contain" alt="">
+          <el-image :src="productImage(p.mainImage)" fit="contain" :alt="p.name">
             <template #error><el-icon :size="32"><Picture /></el-icon></template>
           </el-image>
         </div>
@@ -60,8 +70,9 @@
 <script setup>
 import { computed, ref, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { Apple, CollectionTag, Menu, Monitor, Picture, Sort, Top, Bottom, TopRight } from '@element-plus/icons-vue'
+import { Apple, CollectionTag, Menu, Monitor, Iphone, Headset, Picture, Sort, Top, Bottom, TopRight } from '@element-plus/icons-vue'
 import { getCategoryTree, getProducts } from '@/api'
+import { demo } from '@/demo'
 import { productImage } from '@/utils/productImage'
 import { useUserStore } from '@/stores/user'
 import request from '@/utils/request'
@@ -70,10 +81,19 @@ import ProductSpotlight from './ProductSpotlight.vue'
 
 const props = defineProps({ home: Boolean })
 const route = useRoute()
-const icons = { 数码电器: Monitor, 服饰鞋包: CollectionTag, 食品生鲜: Apple }
+const icons = { 手机: Iphone, 笔记本电脑: Monitor, 耳机音响: Headset, 数码电器: Monitor, 服饰鞋包: CollectionTag, 食品生鲜: Apple }
 const categories = ref([])
 const activeCat = ref(null)
 const parent = computed(() => categories.value.find(c => c.id === activeCat.value || c.children?.some(s => s.id === activeCat.value)))
+const kind = ref(''), feature = ref('')
+const filters = computed(() => parent.value?.filters || [])
+const kinds = computed(() => [...new Set(filters.value.map(f => f.kind).filter(Boolean))])
+const features = computed(() => [...new Set(filters.value.filter(f => !kind.value || f.kind === kind.value)
+  .map(f => f.feature).filter(Boolean))])
+function selectKind(value) {
+  kind.value = value
+  feature.value = ''
+}
 const keyword = computed(() => route.query.keyword || '')
 const products = ref([])
 const discovery = ref(null), discovering = ref(false)
@@ -106,6 +126,7 @@ async function loadProducts() {
   try {
     const data = await getProducts({
       pageNo: pageNo.value, pageSize: pageSize.value, categoryId: activeCat.value ?? undefined,
+      kind: kind.value || undefined, feature: feature.value || undefined,
       keyword: keyword.value || undefined, sortBy: sortBy.value || undefined
     })
     // 切换分类、排序时忽略过期响应。
@@ -121,12 +142,17 @@ async function loadProducts() {
     if (id === requestId) loading.value = false
   }
 }
-function selectCategory(id) { activeCat.value = id }
-watch(keyword, () => { activeCat.value = null })
-watch([keyword, activeCat, sortBy, pageSize], () => { pageNo.value = 1 })
-watch([keyword, activeCat, sortBy, pageSize, pageNo], loadProducts, { immediate: true })
+function selectCategory(id) { activeCat.value = id; selectKind('') }
+watch(keyword, () => selectCategory(null))
+watch([keyword, activeCat, kind, feature, sortBy, pageSize], () => { pageNo.value = 1 })
+watch([keyword, activeCat, kind, feature, sortBy, pageSize, pageNo], loadProducts, { immediate: true })
 onMounted(async () => {
-  try { categories.value = await getCategoryTree() } catch { categories.value = [] }
+  try {
+    const roots = await getCategoryTree()
+    // 演示站直接展示有商品的分类，普通商城仍使用原来的两级导航。
+    const populated = roots.flatMap(c => [c, ...(c.children || [])]).filter(c => c.filters?.length)
+    categories.value = demo && populated.length ? populated.map(c => ({ ...c, children: [] })) : roots
+  } catch { categories.value = [] }
 })
 </script>
 <style scoped>
@@ -144,6 +170,11 @@ button { white-space: nowrap; color: #515c71; font-size: 14px; transition: backg
 .categories button:hover { background: var(--tint); color: var(--accent); }
 .categories button[aria-pressed=true] { color: white; background: var(--accent); }
 .subcategories { gap: 22px; margin: -4px 0 22px 6px; }
+.filters { margin: -4px 0 24px; display: grid; gap: 10px; }
+.filters nav { display: flex; gap: 4px 8px; padding-left: 74px; position: relative; }
+.filters span { position: absolute; left: 4px; top: 6px; color: var(--muted); font-size: 13px; }
+.filters button { font-size: 13px; padding: 6px 10px; border-radius: 8px; }
+.filters button[aria-pressed=true], .filters button:hover { background: var(--tint); color: var(--accent); }
 .sort { gap: 24px; }
 .count { font-size: 13px; color: var(--muted); padding-right: 22px; border-right: 1px solid var(--line); }
 .sort button { gap: 3px; padding: 8px 0; }
@@ -151,12 +182,13 @@ button:hover, button[aria-pressed=true], .el-empty a { color: var(--accent); }
 button[aria-pressed=true] { font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 36px 24px; }
 .photo { position: relative; display: grid; place-items: center; background: var(--soft); border-radius: var(--radius); overflow: hidden; color: #a1acbe; aspect-ratio: 1.47; }
-.photo[data-image="/demo/laptop.svg"] { background: linear-gradient(135deg,#eff4fb,#e0e8f3); }
-.photo[data-image^="/demo/earphone.svg"] { background: linear-gradient(135deg,#faf6f0,#efe7dd); }
-.photo[data-image="/demo/phone.svg"] { background: linear-gradient(135deg,#f4f1fb,#e7e5f5); }
+.photo[data-image^="/demo/laptop"] { background: linear-gradient(135deg,#eff4fb,#e0e8f3); }
+.photo[data-image^="/demo/phone"] { background: linear-gradient(135deg,#f4f1fb,#e7e5f5); }
+.photo[data-image^="/demo/in-ear"], .photo[data-image^="/demo/voice"], .photo[data-image^="/demo/semi-ear"], .photo[data-image^="/demo/sport-earbuds"] { background: linear-gradient(135deg,#effaf8,#d8eee8); }
+.photo[data-image^="/demo/over-ear"], .photo[data-image^="/demo/spatial"], .photo[data-image^="/demo/gaming-headset"] { background: linear-gradient(135deg,#f2f0fa,#e2dfef); }
+.photo[data-image^="/demo/earphone"], .photo[data-image^="/demo/speaker"] { background: linear-gradient(135deg,#eef4fb,#dbe5f3); }
 .photo .el-image { position: absolute; inset: 0; transition: transform .45s cubic-bezier(.2,.65,.35,1); }
-.photo[data-image^="/demo/"] .el-image { inset: 7%; }
-.photo[data-image^="/demo/earphone.svg"] .el-image { filter: drop-shadow(5px 12px 8px #32292430); }
+.photo[data-image^="/demo/"] .el-image { inset: 7%; filter: drop-shadow(5px 12px 8px #32292420); }
 .photo :deep(.el-image__wrapper) { display: grid; place-items: center; }
 .product:hover .el-image { transform: scale(1.06); }
 .product:hover h2, .product:hover .el-icon { color: var(--accent); }

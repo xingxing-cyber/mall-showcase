@@ -35,6 +35,10 @@ public class ProductSku {
 
     private String image;
 
+    public String displayImage(ProductSpu product) {
+        return image == null || image.isBlank() ? product.getMainImage() : image;
+    }
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

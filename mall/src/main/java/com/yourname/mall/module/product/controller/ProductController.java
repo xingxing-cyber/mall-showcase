@@ -28,8 +28,10 @@ public class ProductController {
             @RequestParam(defaultValue = "10") long pageSize,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String kind,
+            @RequestParam(required = false) String feature,
             @RequestParam(required = false) String sortBy) {
-        return Result.success(productService.page(pageNo, pageSize, categoryId, keyword, sortBy));
+        return Result.success(productService.page(pageNo, pageSize, categoryId, keyword, sortBy, kind, feature));
     }
 
     @Operation(summary = "商品详情", description = "含全部 SKU")

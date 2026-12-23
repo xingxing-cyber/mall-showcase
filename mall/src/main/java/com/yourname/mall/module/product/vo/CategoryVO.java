@@ -21,4 +21,7 @@ public class CategoryVO {
 
     /** 子分类（两级分类，二级没有 children） */
     private List<CategoryVO> children;
+
+    public record Filter(String kind, String feature) {}
+    private List<Filter> filters;
 }

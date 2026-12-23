@@ -260,7 +260,7 @@ public class OrderService {
             item.setSkuId(sku.getId());
             // ★ 快照：以下四个字段都是复制，不是引用
             item.setProductName(spu.getName());
-            item.setProductImage(spu.getMainImage());
+            item.setProductImage(sku.displayImage(spu));
             item.setSkuName(sku.getSkuName());
             item.setPrice(sku.getPrice());
             item.setQuantity(line.quantity);

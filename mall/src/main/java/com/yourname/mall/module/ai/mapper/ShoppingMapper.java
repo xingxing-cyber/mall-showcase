@@ -16,7 +16,7 @@ public interface ShoppingMapper {
         FROM product_spu p
         JOIN product_sku s ON p.id=s.spu_id JOIN category c ON p.category_id=c.id
         WHERE p.status=1 AND p.deleted=0 AND c.deleted=0 AND s.deleted=0 AND s.stock>0 AND s.price<=#{maxPrice}
-        AND LOCATE(#{term}, CONCAT_WS(' ',p.name,p.subtitle,c.name,s.sku_name,s.attrs))>0
+        AND (c.name=#{term} OR LOCATE(#{term}, CONCAT_WS(' ',p.name,p.subtitle,s.sku_name,s.attrs))>0)
         GROUP BY p.id,p.name,p.sales ORDER BY p.sales DESC,p.id LIMIT 5
         """)
     List<ProductRow> search(@Param("maxPrice") BigDecimal maxPrice, @Param("term") String term);

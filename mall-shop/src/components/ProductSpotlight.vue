@@ -67,8 +67,8 @@ function step(delta) { index.value = (index.value + delta + props.items.length) 
   border-radius: 24px;
   background: radial-gradient(ellipse 30% 105% at 63% 52%, #fff9, transparent), linear-gradient(110deg, var(--mist) 5%, var(--sky) 100%);
 }
-.spotlight[data-product="/demo/phone.svg"] { --sky: #cac1fa; --mist: #f4f2ff; }
-.spotlight[data-product="/demo/laptop.svg"] { --sky: #9ad7eb; --mist: #f0faff; }
+.spotlight[data-product^="/demo/phone"] { --sky: #cac1fa; --mist: #f4f2ff; }
+.spotlight[data-product^="/demo/laptop"] { --sky: #9ad7eb; --mist: #f0faff; }
 .waves { position: absolute; z-index: -1; width: 75%; right: 0; height: 100%; stroke: #fff; fill: none; opacity: .42; stroke-width: .95; mask-image: linear-gradient(90deg, transparent, black 37%); }
 .slide { display: flex; align-items: center; height: clamp(300px, 27vw, 355px); animation: reveal .42s ease both; }
 @keyframes reveal { from { opacity: .25; transform: translateX(10px); } }

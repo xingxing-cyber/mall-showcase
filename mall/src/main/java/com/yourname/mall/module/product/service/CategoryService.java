@@ -6,6 +6,7 @@ import com.yourname.mall.module.product.mapper.CategoryMapper;
 import com.yourname.mall.module.product.vo.CategoryVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
 public class CategoryService {
 
     private final CategoryMapper categoryMapper;
+    @Value("${mall.demo.enabled:false}") private boolean demo;
 
     /**
      * 分类树。
@@ -35,6 +37,12 @@ public class CategoryService {
                 .map(this::toVO)
                 .collect(Collectors.groupingBy(CategoryVO::getParentId));
 
+        if (demo) {
+            var filters = categoryMapper.facets().stream().collect(Collectors.groupingBy(
+                    CategoryMapper.Facet::categoryId, Collectors.mapping(
+                            f -> new CategoryVO.Filter(f.kind(), f.feature()), Collectors.toList())));
+            byParent.values().forEach(list -> list.forEach(c -> c.setFilters(filters.get(c.getId()))));
+        }
         List<CategoryVO> roots = byParent.getOrDefault(0L, new ArrayList<>());
         for (CategoryVO root : roots) {
             root.setChildren(byParent.getOrDefault(root.getId(), new ArrayList<>()));

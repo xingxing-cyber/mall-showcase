@@ -146,7 +146,7 @@ public class CartService {
             vo.setStock(sku.getStock());
             if (spu != null) {
                 vo.setProductName(spu.getName());
-                vo.setProductImage(spu.getMainImage());
+                vo.setProductImage(sku.displayImage(spu));
             }
             vo.setSubtotal(sku.getPrice().multiply(BigDecimal.valueOf(c.getQuantity())));
             result.add(vo);

@@ -201,9 +201,9 @@ class Model(BaseHTTPRequestHandler):
                 for color, (_, price, stock) in actual.items():
                     event(dict(content=f'{color} {price:g}元 {stock}件'))
             else:
-                assert products[0]['name'] == '无线降噪耳机'
+                assert products[0]['name'] in ('无线降噪耳机','入耳式无线降噪耳机')
                 event(dict(role='assistant', content='推荐'))
-                event(dict(content='无线降噪耳机'))
+                event(dict(content=products[0]['name']))
             event({}, 'stop')
         else:
             if last['content'] == '还有吗':
@@ -483,12 +483,39 @@ def run(tmp, jar=JAR, rabbit=False):
                 sp.run(client+['showcase'],input=path.read_bytes(),check=True)
             def demoSql(sql):
                 return sp.check_output(client+['showcase','-NBr','-e',sql],text=True).strip()
-            showcase=dict(env,SERVER_PORT='18393',MYSQL_DB='showcase',MALL_DEMO_ENABLED='true',
+            showcase=dict(env,SERVER_PORT='18393',MYSQL_DB='showcase',MALL_DEMO_ENABLED='true',MALL_DEMO_SEED_PRODUCTS='true',
                           MALL_DEMO_CLEANUP_MS='500',MALL_DEMO_AI_OUTBOUND='60',MALL_DELIVERY_RABBIT='false',LOGGING_FILE_NAME=str(tmp/'showcase.log'))
             calls=Model.requests
             launch('showcase-api',['java','-Xmx256m',*command[1:]],18393,showcase)
             def demo(path,*args,**kwargs): return call(path,*args,port=18393,**kwargs)
             assert demo('demo/status') is True
+            # 分类聚合与筛选基于完整目录，不能按分页后当前屏幕的图片/标题猜类型。
+            from urllib.parse import urlencode
+            for _ in range(50):
+                if demoSql('SELECT COUNT(*) FROM product_sku')=='48': break
+                time.sleep(.1)
+            catalog=demo('products?categoryId=1&pageSize=30')
+            assert catalog['total']==len({p['mainImage'] for p in catalog['records']})==24
+            assert [demo('products?categoryId='+str(c))['total'] for c in (11,12,13)]==[8,8,8]
+            audio=next(c for root in demo('categories') for c in root['children'] if c['id']==13)
+            assert {f['kind'] for f in audio['filters']}=={'入耳式','半入耳式','头戴式','耳挂式','蓝牙音箱'}
+            for filters,n in [(dict(kind='入耳式'),2),(dict(kind='头戴式'),3),(dict(feature='主动降噪'),2),
+                              (dict(kind='头戴式',feature='空间音频'),1),(dict(kind='半入耳式',feature='运动防汗'),0)]:
+                assert demo('products?categoryId=13&pageSize=1&'+urlencode(filters))['total']==n
+            pictures=set()
+            for item in catalog['records']:
+                detail=demo('products/'+str(item['id']))
+                assert detail['detail'] and detail['images']==[s['image'] for s in detail['skus']]
+                assert len({s['attrs']['颜色'] for s in detail['skus']})==2
+                pictures.update(detail['images'])
+            assert len(pictures)==48 and all((ROOT/'mall-shop/public'/img.lstrip('/')).is_file() for img in pictures)
+            demoSql('UPDATE product_sku SET stock=7 WHERE id=25; UPDATE product_spu SET sales=55 WHERE id=13')
+            version=demoSql('SELECT SUM(content_version) FROM product_spu')
+            sp.run(client+['showcase'],input=(ROOT/'mall/src/main/resources/db/showcase-seed-products.sql').read_bytes(),check=True)
+            assert demoSql('SELECT SUM(content_version) FROM product_spu')==version
+            assert demoSql('SELECT stock FROM product_sku WHERE id=25')=='7'
+            assert demoSql('SELECT sales FROM product_spu WHERE id=13')=='55'
+            print('PASS showcase catalog: 24 products, 48 variant images, exact filters, repeat seed')
             blocked('user/info',token)
             blocked('auth/login',method='POST')
             blocked('auth/register',method='POST')
@@ -545,7 +572,7 @@ def run(tmp, jar=JAR, rabbit=False):
             tools=demo('demo/tools',a)
             assert len(tools)==6 and all('inputSchema' in tool for tool in tools)
             hit=demo('demo/tools/test',a,dict(tool='searchProducts',arguments=dict(keyword='耳机')))
-            assert hit['success'] and hit['output'][0]['name']=='无线降噪耳机'
+            assert hit['success'] and hit['output'][0]['name']=='入耳式无线降噪耳机'
             assert not demo('demo/tools/test',a,dict(tool='unknown',arguments={}))['success']
             assert Model.requests==calls
             for path,method in [('admin/orders/export','GET'),('admin/users/export','GET'),('admin/products/export','GET'),

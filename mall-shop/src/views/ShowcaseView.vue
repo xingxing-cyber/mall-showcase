@@ -8,10 +8,10 @@
       <div class="intro">
         <span class="eyebrow">JAVA × AI AGENT　 /　项目体验</span>
         <h1>一套办公装备，<br>怎样买更划算？</h1>
-        <p>挑一台轻薄笔记本和一副降噪耳机，看看导购如何从商品库选规格、找优惠，再核对你的预算。</p>
+        <p>挑一台轻薄笔记本和一副入耳式无线降噪耳机，看看导购如何从商品库选规格、找优惠，再核对你的预算。</p>
         <button class="browse" :disabled="busy" @click="enter('/')">返回商城 →</button>
       </div>
-      <div class="art" aria-hidden="true"><img src="/demo/laptop.svg" alt=""><img src="/demo/earphone.svg" alt=""></div>
+      <div class="art" aria-hidden="true"><img src="/demo/laptop-slim.svg" alt=""><img src="/demo/in-ear.svg" alt=""></div>
     </section>
     <section class="workbench">
       <div class="task">

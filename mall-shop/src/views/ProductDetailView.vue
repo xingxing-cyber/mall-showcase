@@ -13,7 +13,7 @@
       <section class="detail-wrap">
         <!-- 左图 -->
         <div class="gallery">
-          <el-image :src="productImage(mainImage)" fit="contain" class="main-img" :alt="product.name">
+          <el-image :src="productImage(mainImage)" fit="contain" class="main-img" :alt="[product.name, selectedSku?.skuName].filter(Boolean).join(' · ')">
             <template #error>
               <div class="img-placeholder">
                 <el-icon :size="40"><Picture /></el-icon>
@@ -21,16 +21,11 @@
             </template>
           </el-image>
           <div v-if="gallery.length > 1" class="thumbs">
-            <el-image
-              v-for="(img, i) in gallery"
-              :key="i"
-              :src="productImage(img)"
-              fit="contain"
-              class="thumb"
-              :class="{ active: img === mainImage }"
-              @mouseenter="mainImage = img"
-              @click="mainImage = img"
-            />
+            <button v-for="(img, i) in gallery" :key="i" class="thumb" :class="{ active: img === mainImage }"
+              :aria-label="`查看${imageSku(img)?.skuName || `商品图 ${i + 1}`}`" :aria-pressed="img === mainImage"
+              @click="chooseImage(img)">
+              <el-image :src="productImage(img)" fit="contain" alt="" />
+            </button>
           </div>
         </div>
 
@@ -68,6 +63,12 @@
               </button>
             </div>
           </div>
+
+          <dl v-if="selectedSku?.attrs && Object.keys(selectedSku.attrs).length" class="specs">
+            <div v-for="(value, label) in selectedSku.attrs" :key="label">
+              <dt>{{ label }}</dt><dd>{{ value }}</dd>
+            </div>
+          </dl>
 
           <!-- 数量 -->
           <div class="qty-box">
@@ -176,6 +177,16 @@ const gallery = computed(() => {
   return imgs
 })
 
+function imageSku(img) {
+  const matches = product.value.skus?.filter(s => s.image === img)
+  return matches?.length === 1 ? matches[0] : null
+}
+function chooseImage(img) {
+  const sku = imageSku(img)
+  if (sku && sku.id !== selectedSku.value?.id) selectSku(sku)
+  else mainImage.value = img
+}
+
 const currentPrice = computed(() =>
   selectedSku.value ? selectedSku.value.price : product.value?.price ?? 0
 )
@@ -240,7 +251,7 @@ onMounted(async () => {
     // 默认选中第一个有货的 SKU
     const first = product.value.skus?.find((s) => s.stock > 0) || product.value.skus?.[0]
     if (first) selectedSku.value = first
-    mainImage.value = product.value.mainImage
+    mainImage.value = first?.image || product.value.mainImage
   } catch {
     product.value = null
   } finally {
@@ -258,6 +269,7 @@ onMounted(async () => {
 .img-placeholder { display: grid; height: 100%; place-items: center; color: var(--muted); }
 .thumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .thumb { background: var(--soft); border-radius: 12px; border: 2px solid transparent; width: 76px; height: 76px; cursor: pointer; }
+.thumb .el-image { width: 100%; height: 100%; }
 .thumb.active { border-color: var(--accent); }
 .title { font-size: clamp(26px, 2.45vw, 36px); line-height: 1.3; overflow-wrap: anywhere; }
 .subtitle { color: var(--muted); margin-top: 9px; }
@@ -265,6 +277,10 @@ onMounted(async () => {
 .price-box { justify-content: space-between; margin: 22px 0; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
 .price.big { font-size: 32px; color: var(--accent); }
 .sales, .stock-tip { color: var(--muted); font-size: 14px; }
+.specs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 16px; font-size:13px; margin:0 0 24px; }
+.specs div { display:flex; gap:10px; }
+.specs dt { color:var(--muted); flex:none; }
+.specs dd { margin:0; overflow-wrap:anywhere; }
 .sku-label { font-size: 15px; font-weight: 600; }
 .sku-list { margin: 12px 0 24px; }
 .sku-item { display: grid; gap: 5px; padding: 12px 22px; border-radius: 12px; text-align: left; border: 1px solid var(--el-border-color); font-size: 15px; font-weight: 600; }

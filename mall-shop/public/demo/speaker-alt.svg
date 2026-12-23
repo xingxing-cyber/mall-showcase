@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 470">
+<title>便携蓝牙音箱 · 曜石黑</title>
+<defs>
+<linearGradient id="body" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#acadb1"/>
+<stop offset="0.250" stop-color="#545760"/>
+<stop offset="0.500" stop-color="#282c37"/>
+<stop offset="0.750" stop-color="#1b1e26"/>
+<stop offset="1.000" stop-color="#13151b"/>
+</linearGradient>
+<linearGradient id="rim" x2=".94" y2=".32">
+<stop offset="0.000" stop-color="#0e1014"/>
+<stop offset="0.143" stop-color="#565962"/>
+<stop offset="0.286" stop-color="#c8c9cc"/>
+<stop offset="0.429" stop-color="#2f333d"/>
+<stop offset="0.571" stop-color="#0e1014"/>
+<stop offset="0.714" stop-color="#20232d"/>
+<stop offset="0.857" stop-color="#8d8f95"/>
+<stop offset="1.000" stop-color="#16181f"/>
+</linearGradient>
+<radialGradient id="pad" cx=".26" cy=".21" r=".83">
+<stop offset="0.000" stop-color="#808289"/>
+<stop offset="0.333" stop-color="#2d313b"/>
+<stop offset="0.667" stop-color="#1a1d25"/>
+<stop offset="1.000" stop-color="#0d0e12"/>
+</radialGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0.000" stop-color="#0e1014"/>
+<stop offset="0.200" stop-color="#8d8f95"/>
+<stop offset="0.400" stop-color="#20242e"/>
+<stop offset="0.600" stop-color="#16181f"/>
+<stop offset="0.800" stop-color="#9a9ca1"/>
+<stop offset="1.000" stop-color="#12141a"/>
+</linearGradient>
+<radialGradient id="glass" cx=".24" cy=".19" r=".8">
+<stop offset="0.000" stop-color="#7191c2"/>
+<stop offset="0.250" stop-color="#273448"/>
+<stop offset="0.500" stop-color="#080b16"/>
+<stop offset="0.750" stop-color="#192646"/>
+<stop offset="1.000" stop-color="#030713"/>
+</radialGradient>
+<linearGradient id="shine" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#ffffff"/>
+<stop offset="0.333" stop-color="#a0b2c8"/>
+<stop offset="0.667" stop-color="#465368"/>
+<stop offset="1.000" stop-color="#111826"/>
+</linearGradient>
+<pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+<circle cx="2.5" cy="2.5" r="1.6" fill="#020619" opacity=".68"/>
+<path d="M1 4h3" stroke="white" opacity=".3"/>
+</pattern>
+<filter id="soft" x="-60%" y="-140%" width="220%" height="380%">
+<feGaussianBlur stdDeviation="8"/>
+</filter>
+</defs>
+<ellipse cx="310" cy="433" rx="174" ry="11" fill="#17223d" filter="url(#soft)" opacity=".19"/>
+<g transform="rotate(-15 310 234)" >
+<path d="M494 157C545 11 654 48 567 171L509 241" fill="none" stroke="#13161c" stroke-width="13" stroke-linecap="round"/>
+<path d="M494 157C545 11 654 48 567 171L509 241" fill="none" stroke="#4b4f58" stroke-width="6" stroke-linecap="round"/>
+<rect x="57" y="108" width="470" height="244" rx="103" fill="url(#body)"/>
+<rect x="77" y="110" width="448" height="240" rx="101" fill="url(#mesh)"/>
+<ellipse cx="161" cy="230" rx="118" ry="124" fill="url(#edge)"/>
+<ellipse cx="161" cy="230" rx="111" ry="117" fill="url(#body)"/>
+<ellipse cx="161" cy="230" rx="97" ry="102" fill="url(#pad)"/>
+<ellipse cx="161" cy="230" rx="89" ry="93" fill="#191c24"/>
+<ellipse cx="161" cy="230" rx="85" ry="90" fill="url(#rim)"/>
+<ellipse cx="161" cy="230" rx="82" ry="87" fill="url(#body)"/>
+<path d="M148 240l15-17 15 17M154 246l9-10 9 10" fill="none" stroke="#171a21" stroke-width="4" stroke-linecap="round"/>
+<rect x="302" y="185" width="177" height="48" rx="21" fill="url(#body)"/>
+<path d="M329 209h20m74 0h20m-10-10v20" fill="none" stroke="#0f1115" stroke-width="5" stroke-linecap="round"/>
+<path d="M377 198l16 11-16 11Z" fill="#101217"/>
+</g>
+</svg>

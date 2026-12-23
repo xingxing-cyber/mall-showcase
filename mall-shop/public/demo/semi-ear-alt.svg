@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 470">
+<title>半入耳降噪耳机 · 曜石黑</title>
+<defs>
+<linearGradient id="body" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#acadb1"/>
+<stop offset="0.250" stop-color="#545760"/>
+<stop offset="0.500" stop-color="#282c37"/>
+<stop offset="0.750" stop-color="#1b1e26"/>
+<stop offset="1.000" stop-color="#13151b"/>
+</linearGradient>
+<linearGradient id="rim" x2=".94" y2=".32">
+<stop offset="0.000" stop-color="#0e1014"/>
+<stop offset="0.143" stop-color="#565962"/>
+<stop offset="0.286" stop-color="#c8c9cc"/>
+<stop offset="0.429" stop-color="#2f333d"/>
+<stop offset="0.571" stop-color="#0e1014"/>
+<stop offset="0.714" stop-color="#20232d"/>
+<stop offset="0.857" stop-color="#8d8f95"/>
+<stop offset="1.000" stop-color="#16181f"/>
+</linearGradient>
+<radialGradient id="pad" cx=".26" cy=".21" r=".83">
+<stop offset="0.000" stop-color="#808289"/>
+<stop offset="0.333" stop-color="#2d313b"/>
+<stop offset="0.667" stop-color="#1a1d25"/>
+<stop offset="1.000" stop-color="#0d0e12"/>
+</radialGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0.000" stop-color="#0e1014"/>
+<stop offset="0.200" stop-color="#8d8f95"/>
+<stop offset="0.400" stop-color="#20242e"/>
+<stop offset="0.600" stop-color="#16181f"/>
+<stop offset="0.800" stop-color="#9a9ca1"/>
+<stop offset="1.000" stop-color="#12141a"/>
+</linearGradient>
+<radialGradient id="glass" cx=".24" cy=".19" r=".8">
+<stop offset="0.000" stop-color="#7191c2"/>
+<stop offset="0.250" stop-color="#273448"/>
+<stop offset="0.500" stop-color="#080b16"/>
+<stop offset="0.750" stop-color="#192646"/>
+<stop offset="1.000" stop-color="#030713"/>
+</radialGradient>
+<linearGradient id="shine" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#ffffff"/>
+<stop offset="0.333" stop-color="#a0b2c8"/>
+<stop offset="0.667" stop-color="#465368"/>
+<stop offset="1.000" stop-color="#111826"/>
+</linearGradient>
+<pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+<circle cx="2.5" cy="2.5" r="1.6" fill="#020619" opacity=".68"/>
+<path d="M1 4h3" stroke="white" opacity=".3"/>
+</pattern>
+<filter id="soft" x="-60%" y="-140%" width="220%" height="380%">
+<feGaussianBlur stdDeviation="8"/>
+</filter>
+</defs>
+<ellipse cx="310" cy="433" rx="174" ry="11" fill="#17223d" filter="url(#soft)" opacity=".19"/>
+<g transform="translate(163 272)" >
+<rect x="0" y="0" width="295" height="153" rx="69" fill="url(#rim)"/>
+<rect x="1" y="3" width="293" height="148" rx="68" fill="url(#body)"/>
+<path d="M5 44Q147 63 290 44" fill="none" stroke="#0f1116" stroke-width="3" stroke-linecap="round"/>
+<path d="M5 47Q147 66 290 47" fill="none" stroke="#a7a9ad" stroke-width="1" stroke-linecap="round"/>
+<rect x="122.5" y="53" width="50" height="6" rx="3" fill="#12141a"/>
+<ellipse cx="147.5" cy="83" rx="4" ry="4" fill="#4ada99"/>
+</g>
+<g transform="translate(197 123) rotate(-21)" >
+<rect x="-5" y="14" width="51" height="160" rx="24" fill="url(#edge)"/>
+<rect x="-3" y="4" width="46" height="162" rx="22" fill="url(#body)"/>
+<rect x="11" y="141" width="18" height="7" rx="3" fill="#111725"/>
+<ellipse cx="0" cy="0" rx="78" ry="63" fill="url(#pad)"/>
+<ellipse cx="9" cy="-4" rx="65" ry="57" fill="url(#body)"/>
+<ellipse cx="-49" cy="2" rx="24" ry="36" fill="#191c29"/>
+<ellipse cx="-49" cy="2" rx="23" ry="35" fill="url(#mesh)"/>
+<rect x="3" y="-37" width="44" height="10" rx="5" fill="#191c29"/>
+</g>
+<g transform="translate(423 123) scale(-1 1) rotate(-21)" >
+<rect x="-5" y="14" width="51" height="160" rx="24" fill="url(#edge)"/>
+<rect x="-3" y="4" width="46" height="162" rx="22" fill="url(#body)"/>
+<rect x="11" y="141" width="18" height="7" rx="3" fill="#111725"/>
+<ellipse cx="0" cy="0" rx="78" ry="63" fill="url(#pad)"/>
+<ellipse cx="9" cy="-4" rx="65" ry="57" fill="url(#body)"/>
+<ellipse cx="-49" cy="2" rx="24" ry="36" fill="#191c29"/>
+<ellipse cx="-49" cy="2" rx="23" ry="35" fill="url(#mesh)"/>
+<rect x="3" y="-37" width="44" height="10" rx="5" fill="#191c29"/>
+</g>
+</svg>

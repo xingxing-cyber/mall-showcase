@@ -26,12 +26,12 @@ public class ProductService {
      * 那是典型的 SQL 注入点（MyBatis 的 ${} 也有同样风险）。
      */
     public ProductPageVO page(long pageNo, long pageSize,
-                                    Long categoryId, String keyword, String sortBy) {
+                                    Long categoryId, String keyword, String sortBy, String kind, String feature) {
         // 限制分页参数，防止前端传 100000 把数据库拖死
         pageNo = Math.max(1, pageNo);
         pageSize = Math.min(Math.max(1, pageSize), 50);
 
-        Page<ProductSpu> page = spuMapper.available(new Page<>(pageNo, pageSize),categoryId,keyword,sortBy);
+        Page<ProductSpu> page = spuMapper.available(new Page<>(pageNo, pageSize),categoryId,keyword,sortBy,kind,feature);
 
         var records = page.getRecords().stream().map(this::toListVO).toList();
         return new ProductPageVO(records,page.getTotal(),page.getSize(),page.getCurrent(),page.getPages());

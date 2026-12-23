@@ -30,7 +30,7 @@ public class DemoReplay {
         if (budget<1 || budget>999999) throw BusinessException.of(ResultCode.PARAM_ERROR,"预算需在 1 到 999999 元之间");
         List<Step> steps=new ArrayList<>();
         var items=new ArrayList<Map<String,Object>>();
-        for (String term: List.of("笔记本","耳机")) {
+        for (String term: List.of("轻薄笔记本电脑","无线降噪耳机")) {
             var matches=(List<?>) call(uid,steps,"searchProducts","搜索"+term+"，选择最低价在售规格",Map.of("keyword",term));
             var sku=matches.stream().map(Match.class::cast).flatMap(m -> java.util.stream.StreamSupport.stream(m.variants().spliterator(),false))
                     .min(Comparator.comparing((JsonNode v) -> v.path("price").decimalValue())

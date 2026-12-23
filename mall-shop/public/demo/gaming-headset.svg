@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 470">
+<title>低延迟电竞头戴耳机 · 曜石黑</title>
+<defs>
+<linearGradient id="body" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#acadb1"/>
+<stop offset="0.250" stop-color="#545760"/>
+<stop offset="0.500" stop-color="#282c37"/>
+<stop offset="0.750" stop-color="#1b1e26"/>
+<stop offset="1.000" stop-color="#13151b"/>
+</linearGradient>
+<linearGradient id="rim" x2=".94" y2=".32">
+<stop offset="0.000" stop-color="#0e1014"/>
+<stop offset="0.143" stop-color="#565962"/>
+<stop offset="0.286" stop-color="#c8c9cc"/>
+<stop offset="0.429" stop-color="#2f333d"/>
+<stop offset="0.571" stop-color="#0e1014"/>
+<stop offset="0.714" stop-color="#20232d"/>
+<stop offset="0.857" stop-color="#8d8f95"/>
+<stop offset="1.000" stop-color="#16181f"/>
+</linearGradient>
+<radialGradient id="pad" cx=".26" cy=".21" r=".83">
+<stop offset="0.000" stop-color="#808289"/>
+<stop offset="0.333" stop-color="#2d313b"/>
+<stop offset="0.667" stop-color="#1a1d25"/>
+<stop offset="1.000" stop-color="#0d0e12"/>
+</radialGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0.000" stop-color="#0e1014"/>
+<stop offset="0.200" stop-color="#8d8f95"/>
+<stop offset="0.400" stop-color="#20242e"/>
+<stop offset="0.600" stop-color="#16181f"/>
+<stop offset="0.800" stop-color="#9a9ca1"/>
+<stop offset="1.000" stop-color="#12141a"/>
+</linearGradient>
+<radialGradient id="glass" cx=".24" cy=".19" r=".8">
+<stop offset="0.000" stop-color="#7191c2"/>
+<stop offset="0.250" stop-color="#273448"/>
+<stop offset="0.500" stop-color="#080b16"/>
+<stop offset="0.750" stop-color="#192646"/>
+<stop offset="1.000" stop-color="#030713"/>
+</radialGradient>
+<linearGradient id="shine" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#ffffff"/>
+<stop offset="0.333" stop-color="#a0b2c8"/>
+<stop offset="0.667" stop-color="#465368"/>
+<stop offset="1.000" stop-color="#111826"/>
+</linearGradient>
+<pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+<circle cx="2.5" cy="2.5" r="1.6" fill="#020619" opacity=".68"/>
+<path d="M1 4h3" stroke="white" opacity=".3"/>
+</pattern>
+<filter id="soft" x="-60%" y="-140%" width="220%" height="380%">
+<feGaussianBlur stdDeviation="8"/>
+</filter>
+</defs>
+<ellipse cx="310" cy="433" rx="174" ry="11" fill="#17223d" filter="url(#soft)" opacity=".19"/>
+<g transform="rotate(9 310 250)" >
+<path d="M119 284C81 -17 498 -11 485 275" fill="none" stroke="url(#rim)" stroke-width="40" stroke-linecap="round"/>
+<path d="M119 284C81 -17 498 -11 485 275" fill="none" stroke="url(#body)" stroke-width="30" stroke-linecap="round"/>
+<path d="M155 169C195 19 405 26 450 167" fill="none" stroke="#0e1014" stroke-width="22" stroke-linecap="round"/>
+<path d="M155 162C195 13 405 19 450 160" fill="none" stroke="url(#pad)" stroke-width="18" stroke-linecap="round"/>
+<path d="M132 148Q271 239 476 134" fill="none" stroke="#1e212a" stroke-width="15" stroke-linecap="round"/>
+<path d="M119 284C81 -17 498 -11 485 275" fill="none" stroke="#42e6f6" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(143 316) rotate(-16)" >
+<rect x="-68" y="-100" width="148" height="206" rx="25" fill="url(#rim)"/>
+<rect x="-58" y="-96" width="139" height="198" rx="25" fill="url(#body)"/>
+<path d="M-43 -53L-14 -80H33L66 -52V54L40 84H-18L-43 56Z" fill="none" stroke="#42e6f6" stroke-width="4" stroke-linecap="round"/>
+<path d="M-22 34L18 -46L13 -6H44L-2 48L8 13Z" fill="#42e6f6"/>
+<g transform="translate(44 0)" >
+<rect x="-79" y="-106" width="151" height="217" rx="67" fill="url(#pad)"/>
+<rect x="-55" y="-84" width="108" height="170" rx="50" fill="#0a0b0e"/>
+<rect x="-40" y="-73" width="80" height="150" rx="39" fill="url(#mesh)"/>
+</g>
+</g>
+<g transform="translate(450 310) rotate(14)" >
+<g transform="translate(-53 0)" >
+<rect x="-79" y="-106" width="151" height="217" rx="67" fill="url(#pad)"/>
+<rect x="-55" y="-84" width="108" height="170" rx="50" fill="#0a0b0e"/>
+<rect x="-40" y="-73" width="80" height="150" rx="39" fill="url(#mesh)"/>
+</g>
+<rect x="-68" y="-100" width="148" height="206" rx="25" fill="url(#rim)"/>
+<rect x="-58" y="-96" width="139" height="198" rx="25" fill="url(#body)"/>
+<path d="M-43 -53L-14 -80H33L66 -52V54L40 84H-18L-43 56Z" fill="none" stroke="#42e6f6" stroke-width="4" stroke-linecap="round"/>
+<path d="M-22 34L18 -46L13 -6H44L-2 48L8 13Z" fill="#42e6f6"/>
+<rect x="-20" y="-120" width="56" height="17" rx="6" fill="url(#edge)"/>
+</g>
+<path d="M428 358Q369 440 260 424" fill="none" stroke="#131828" stroke-width="10" stroke-linecap="round"/>
+<rect x="219" y="412" width="66" height="23" rx="11" fill="url(#pad)"/>
+<rect x="224" y="416" width="32" height="15" rx="6" fill="url(#mesh)"/>
+<path d="M263 417v12" fill="none" stroke="#42e6f6" stroke-width="4" stroke-linecap="round"/>
+</g>
+</svg>

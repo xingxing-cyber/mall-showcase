@@ -22,7 +22,7 @@ public interface ChatCardMapper {
 
     @Select("""
         <script>
-        SELECT m.id AS message_id,p.id AS spu_id,p.name,p.main_image,s.id AS sku_id,s.sku_name,s.price,s.stock
+        SELECT m.id AS message_id,p.id AS spu_id,p.name,COALESCE(NULLIF(s.image,''),p.main_image) AS image,s.id AS sku_id,s.sku_name,s.price,s.stock
         FROM ai_chat_message m JOIN ai_chat_card a ON a.message_id=m.id
         JOIN product_sku s ON s.id=a.sku_id JOIN product_spu p ON p.id=s.spu_id
         JOIN category c ON c.id=p.category_id

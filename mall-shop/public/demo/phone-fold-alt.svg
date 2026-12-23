@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 470">
+<title>横向折叠屏手机 · 月光银 512G</title>
+<defs>
+<linearGradient id="body" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#eff1f4"/>
+<stop offset="0.250" stop-color="#dde2e9"/>
+<stop offset="0.500" stop-color="#d5dbe4"/>
+<stop offset="0.750" stop-color="#9fa4aa"/>
+<stop offset="1.000" stop-color="#707478"/>
+</linearGradient>
+<linearGradient id="rim" x2=".94" y2=".32">
+<stop offset="0.000" stop-color="#55575b"/>
+<stop offset="0.143" stop-color="#dee3e9"/>
+<stop offset="0.286" stop-color="#f4f6f8"/>
+<stop offset="0.429" stop-color="#d6dce4"/>
+<stop offset="0.571" stop-color="#55575b"/>
+<stop offset="0.714" stop-color="#bbc0c8"/>
+<stop offset="0.857" stop-color="#e9ecf0"/>
+<stop offset="1.000" stop-color="#7f8388"/>
+</linearGradient>
+<radialGradient id="pad" cx=".26" cy=".21" r=".83">
+<stop offset="0.000" stop-color="#e6eaef"/>
+<stop offset="0.333" stop-color="#d6dbe4"/>
+<stop offset="0.667" stop-color="#9b9fa6"/>
+<stop offset="1.000" stop-color="#4a4c4f"/>
+</radialGradient>
+<linearGradient id="edge" x2="1" y2="0">
+<stop offset="0.000" stop-color="#55575b"/>
+<stop offset="0.200" stop-color="#e9ecf0"/>
+<stop offset="0.400" stop-color="#bfc4cc"/>
+<stop offset="0.600" stop-color="#7f8388"/>
+<stop offset="0.800" stop-color="#ebeef2"/>
+<stop offset="1.000" stop-color="#6a6d72"/>
+</linearGradient>
+<radialGradient id="glass" cx=".24" cy=".19" r=".8">
+<stop offset="0.000" stop-color="#7191c2"/>
+<stop offset="0.250" stop-color="#273448"/>
+<stop offset="0.500" stop-color="#080b16"/>
+<stop offset="0.750" stop-color="#192646"/>
+<stop offset="1.000" stop-color="#030713"/>
+</radialGradient>
+<linearGradient id="shine" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#ffffff"/>
+<stop offset="0.333" stop-color="#a0b2c8"/>
+<stop offset="0.667" stop-color="#465368"/>
+<stop offset="1.000" stop-color="#111826"/>
+</linearGradient>
+<pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+<circle cx="2.5" cy="2.5" r="1.6" fill="#020619" opacity=".68"/>
+<path d="M1 4h3" stroke="white" opacity=".3"/>
+</pattern>
+<filter id="soft" x="-60%" y="-140%" width="220%" height="380%">
+<feGaussianBlur stdDeviation="8"/>
+</filter>
+<linearGradient id="sky" x2=".75" y2="1">
+<stop offset="0.000" stop-color="#281232"/>
+<stop offset="0.333" stop-color="#6d3289"/>
+<stop offset="0.667" stop-color="#bc65e8"/>
+<stop offset="1.000" stop-color="#e7c7f6"/>
+</linearGradient>
+<linearGradient id="wave" x2=".3" y2="1">
+<stop offset="0.000" stop-color="#f8f0fd"/>
+<stop offset="0.250" stop-color="#d7a3f1"/>
+<stop offset="0.500" stop-color="#b554e5"/>
+<stop offset="0.750" stop-color="#532769"/>
+<stop offset="1.000" stop-color="#190c20"/>
+</linearGradient>
+<radialGradient id="orb" cx=".25" cy=".18" r=".89">
+<stop offset="0.000" stop-color="#fbf5fd"/>
+<stop offset="0.250" stop-color="#cd8bed"/>
+<stop offset="0.500" stop-color="#9c48c5"/>
+<stop offset="0.750" stop-color="#3c1c4c"/>
+<stop offset="1.000" stop-color="#120817"/>
+</radialGradient>
+<clipPath id="display">
+<rect x="0" y="0" width="344" height="350" rx="27" fill="#fff"/>
+</clipPath>
+</defs>
+<ellipse cx="310" cy="433" rx="174" ry="11" fill="#17223d" filter="url(#soft)" opacity=".19"/>
+<g transform="translate(67 42) rotate(-9 100 195)" >
+<rect x="-6" y="1" width="202" height="392" rx="33" fill="url(#edge)"/>
+<rect x="0" y="0" width="198" height="390" rx="32" fill="url(#body)" stroke="#a3a8af" stroke-width="2"/>
+<path d="M-6 103v27m0 12v48" fill="none" stroke="url(#rim)" stroke-width="5" stroke-linecap="round"/>
+<rect x="12" y="13" width="66" height="126" rx="31" fill="url(#pad)"/>
+<g transform="translate(45 46) scale(0.9666666666666667)" >
+<ellipse cx="0" cy="0" rx="30" ry="30" fill="#080b15"/>
+<ellipse cx="0" cy="0" rx="29" ry="29" fill="url(#rim)"/>
+<ellipse cx="0" cy="0" rx="26" ry="26" fill="#14151b"/>
+<ellipse cx="0" cy="0" rx="21" ry="21" fill="#050914" stroke="#424858"/>
+<ellipse cx="0" cy="0" rx="15" ry="15" fill="url(#glass)"/>
+<ellipse cx="0" cy="0" rx="7" ry="7" fill="#050917"/>
+<ellipse cx="5" cy="3" rx="3" ry="3" fill="#86b8ff" opacity=".65"/>
+<ellipse cx="-8" cy="-9" rx="5" ry="2" fill="#d9efff" opacity=".73"/>
+</g>
+<g transform="translate(45 106) scale(0.9666666666666667)" >
+<ellipse cx="0" cy="0" rx="30" ry="30" fill="#080b15"/>
+<ellipse cx="0" cy="0" rx="29" ry="29" fill="url(#rim)"/>
+<ellipse cx="0" cy="0" rx="26" ry="26" fill="#14151b"/>
+<ellipse cx="0" cy="0" rx="21" ry="21" fill="#050914" stroke="#424858"/>
+<ellipse cx="0" cy="0" rx="15" ry="15" fill="url(#glass)"/>
+<ellipse cx="0" cy="0" rx="7" ry="7" fill="#050917"/>
+<ellipse cx="5" cy="3" rx="3" ry="3" fill="#86b8ff" opacity=".65"/>
+<ellipse cx="-8" cy="-9" rx="5" ry="2" fill="#d9efff" opacity=".73"/>
+</g>
+<ellipse cx="103" cy="41" rx="10" ry="10" fill="#fff7dc"/>
+<path d="M83 296l16 -16 16 16M87 302l12 -12 12 12" fill="none" stroke="#9b9fa6" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+</g>
+<g transform="translate(190 62) rotate(5 172 175)" >
+<rect x="-10" y="-8" width="365" height="367" rx="35" fill="url(#rim)"/>
+<rect x="-6" y="-6" width="356" height="362" rx="33" fill="#0b0c14"/>
+<g clip-path="url(#display)">
+<g transform="scale(0.688 0.7)" >
+<rect x="0" y="0" width="500" height="500" rx="0" fill="url(#sky)"/>
+<g transform="rotate(-72 250 250) translate(0 -120)" >
+<path d="M-200 50C68 -261 65 531 370 209S634 139 710 74V900H-200Z" fill="url(#wave)" stroke="#ffefff" stroke-width="1" stroke-opacity=".6"/>
+</g>
+<g transform="rotate(-72 250 250) translate(0 -56)" >
+<path d="M-200 50C68 -261 65 531 370 209S634 139 710 74V900H-200Z" fill="url(#wave)" stroke="#ffefff" stroke-width="1" stroke-opacity=".6"/>
+</g>
+<g transform="rotate(-72 250 250) translate(0 8)" >
+<path d="M-200 50C68 -261 65 531 370 209S634 139 710 74V900H-200Z" fill="url(#wave)" stroke="#ffefff" stroke-width="1" stroke-opacity=".6"/>
+</g>
+<g transform="rotate(-72 250 250) translate(0 72)" >
+<path d="M-200 50C68 -261 65 531 370 209S634 139 710 74V900H-200Z" fill="url(#wave)" stroke="#ffefff" stroke-width="1" stroke-opacity=".6"/>
+</g>
+<g transform="rotate(-72 250 250) translate(0 136)" >
+<path d="M-200 50C68 -261 65 531 370 209S634 139 710 74V900H-200Z" fill="url(#wave)" stroke="#ffefff" stroke-width="1" stroke-opacity=".6"/>
+</g>
+<g transform="rotate(-72 250 250) translate(0 200)" >
+<path d="M-200 50C68 -261 65 531 370 209S634 139 710 74V900H-200Z" fill="url(#wave)" stroke="#ffefff" stroke-width="1" stroke-opacity=".6"/>
+</g>
+</g>
+</g>
+<path d="M353 106v56" fill="none" stroke="url(#edge)" stroke-width="4" stroke-linecap="round"/>
+<path d="M171 0V350" fill="none" stroke="#161328" stroke-width="6" stroke-linecap="round" opacity=".24"/>
+<path d="M174 0V350" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".24"/>
+<ellipse cx="172" cy="13" rx="5" ry="5" fill="url(#glass)"/>
+<path d="M142 342h60" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+</g>
+</svg>

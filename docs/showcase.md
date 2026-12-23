@@ -34,6 +34,18 @@ python -X utf8 deploy/demo.py --showcase --stop
 
 ### 演示商品种子数据
 
-独立访客演示部署首次启动 API 时，会在 `MALL_DEMO_ENABLED=true` 且 `MALL_DEMO_SEED_PRODUCTS=true` 两项同时开启时自动加载内置的 `db/showcase-seed-products.sql`，补充 21 个演示 SPU 和 42 个 SKU，使目录达到 24 个 SPU、48 个 SKU。脚本随 Java 应用打包，不需要登录服务器手工执行；重复发布/重启可安全运行，只插入缺失记录，不会覆盖已有商品、SKU 库存或商品销量。种子只扩充商品目录，不伪造订单、支付或物流记录。关闭任一开关就不会运行；种子开关单独打开会让应用启动失败，避免误写普通商城。
+仅在独立访客演示库同时设置 `MALL_DEMO_ENABLED=true` 和 `MALL_DEMO_SEED_PRODUCTS=true`。API 启动时会执行内置的 `db/showcase-seed-products.sql`。普通站不要启用；单独开启种子开关会拒绝启动。
 
-请为公开演示站使用独立 MySQL 数据库和 Compose 项目/数据卷。不要在承载真实业务的数据库上开启演示模式或种子开关。若库中已占用脚本使用的演示 ID 或唯一键，冲突记录会被保留；如需完整种子目录，应先确认独立演示库，不要为清理冲突而删除真实业务记录。
+- 标准目录有 24 款商品（手机、笔记本、耳机音响各 8 款），每款 2 个规格。参数为虚构商品的示例数据，48 张 SVG 插画随商城前端部署，不依赖外部图床。
+- 保留两级分类。演示站直接展示在售分类，按规格里的「类型」「主打功能」组合筛选，例如「耳机音响 → 头戴式 → 空间音频」。筛选在分页前完成；点击规格切换对应配图、参数、价格和库存。
+- 预留 SPU 1–24、SKU 1–48。脚本会补齐缺失记录，按原始分类、名称、副标题和占位图识别旧版样例，升级资料并轮换详情缓存版本。保留已有价格、库存、销量、上下架状态和订单快照。不删除或重建数据卷。若演示 ID 已被自定义商品占用，请先检查冲突，不要清库。
+
+升级时必须同时更新 API 与前端。确认 `.env.showcase` 两个开关均为 `true` 后，在仓库根目录运行：
+
+```bash
+git pull --ff-only origin main
+docker compose -p mall-showcase --env-file .env.showcase up -d --build api web
+docker compose -p mall-showcase --env-file .env.showcase logs --tail=100 api | grep 'Showcase catalog seed applied'
+```
+
+用 `GET /api/products?pageSize=30` 的 `data.total` 查看总数；`pageSize=3` 只会返回最多三条记录。用 `GET /api/products?categoryId=13&kind=头戴式` 验证筛选，标准目录应返回 3 款。
