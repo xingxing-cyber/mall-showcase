@@ -7,10 +7,24 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 @Mapper
 public interface ProductSpuMapper extends BaseMapper<ProductSpu> {
+    record Live(long version,int status,int sales,BigDecimal price,Long skuId,BigDecimal skuPrice,Integer stock) {}
+
+    // 不从缓存复用价格、库存、销量或上下架状态。一次查询读取同一快照下的全部动态字段。
+    @Select("""
+        SELECT p.content_version AS version,p.status,p.sales,p.price,s.id AS sku_id,s.price AS sku_price,s.stock
+        FROM product_spu p LEFT JOIN product_sku s ON s.spu_id=p.id AND s.deleted=0
+        WHERE p.id=#{id} AND p.deleted=0 ORDER BY s.id
+        """)
+    List<Live> live(long id);
+
     default Page<ProductSpu> available(Page<ProductSpu> page, Long categoryId, String keyword, String sortBy) {
         LambdaQueryWrapper<ProductSpu> qw = Wrappers.<ProductSpu>lambdaQuery()
                 .eq(ProductSpu::getStatus, 1);

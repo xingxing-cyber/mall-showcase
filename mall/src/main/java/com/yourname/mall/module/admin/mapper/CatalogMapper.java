@@ -7,7 +7,7 @@ import java.util.Map;
 
 @Mapper
 public interface CatalogMapper {
-    @Update("UPDATE product_spu SET status=#{status} WHERE id=#{id}")
+    @Update("UPDATE product_spu SET status=#{status},content_version=content_version+1 WHERE id=#{id}")
     int setStatus(@Param("status") int status, @Param("id") long id);
 
     @Update("""

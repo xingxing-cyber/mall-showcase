@@ -10,7 +10,9 @@ flowchart LR
   admin[运营 Vue] --> web
   web -->|HTTP / SSE| api[Spring Boot 单体 API]
   api --> db[(MySQL)]
-  api --> redis[(Redis)]
+  api --> local[Caffeine 本机资料缓存]
+  local --> redis[(Redis)]
+  api --> redis
   api -.可选站内通知.-> mq[(RabbitMQ)]
   api -.商品工具与问答.-> chat[可选聊天模型]
   api -.文档片段和检索问题.-> embed[可选向量模型]
@@ -21,6 +23,7 @@ flowchart LR
 | 数据 | 处理位置 | 边界 |
 | --- | --- | --- |
 | 订单、支付、库存流水、会员权益 | MySQL，Service 事务 | 改状态带原状态条件；卡片不是授权凭证 |
+| 商品详情文案、图片与规格 | Caffeine → Redis → MySQL | 每次从 MySQL 核对资料版本与交易字段，缓存不用于结算 |
 | 下单防重、超时队列与扫描锁、AI 频控 | Redis | 不作为订单最终状态依据；Redis 键不随 MySQL 事务回滚 |
 | 会话、引用关系、工具命中的 SKU、买家反馈 | MySQL | 重新读历史会话时检查归属和引用可见性；文字答案是历史快照 |
 | 知识原文、片段、索引、向量 | MySQL 存储，Java 检索 | 当前每库最多 5000 片；本地遍历计算相似度，不是近似最近邻索引 |
@@ -123,3 +126,7 @@ flowchart LR
 ## 限时秒杀（E2）
 
 `FlashController → FlashService → FlashGate / FlashMapper` 负责报名，Redis Lua 对活动名额做短期原子预扣，数据库条件更新与唯一键负责最终受理。`FlashTask → FlashWorker → OrderService` 异步成单，复用普通订单的库存流水、支付、超时与售后。报名和成单是两个事务，中间由 MySQL 请求表衔接；RabbitMQ 可选，仅负责成单后的站内通知。详见[场景、状态与故障恢复](flash-sales.md)。
+
+## 商品缓存（E3）
+
+`ProductController → ProductService → ProductCache`。先用 `ProductSpuMapper.live` 做一次轻量查询，确定可售性、版本和交易字段。按 `(商品 ID, 资料版本)` 查本机 Caffeine、共享 Redis，最后通过 `ProductContentReader` 读取静态资料。`CatalogService` 修改资料时在同一事务内推进版本；旧缓存不再被新查询选中。库存和销量变化无需逐个通知所有实例，也不驱逐仍然有效的商品文案。详见[一致性与故障边界](product-cache.md)。

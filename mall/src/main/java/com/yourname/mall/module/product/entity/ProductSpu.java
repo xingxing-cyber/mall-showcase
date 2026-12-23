@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.baomidou.mybatisplus.annotation.TableField;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -37,6 +38,9 @@ public class ProductSpu {
     private BigDecimal price;
 
     private Integer sales;
+
+    @JsonIgnore
+    private Long contentVersion;
 
     /** 0下架 1上架 */
     private Integer status;

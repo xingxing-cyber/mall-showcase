@@ -6,6 +6,7 @@ import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.admin.mapper.CatalogMapper;
 import com.yourname.mall.module.product.entity.*;
 import com.yourname.mall.module.product.mapper.*;
+import com.yourname.mall.module.product.service.ProductCache;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CatalogService {
     private final OperationLog logs;
+    private final ProductCache cache;
     private final CategoryMapper categories;
     private final ProductSpuMapper products;
     private final ProductSkuMapper skus;
@@ -152,7 +154,14 @@ public class CatalogService {
         row.setDetail(Objects.toString(input.detail(), ""));
         row.setStatus(input.status());
         row.setPrice(input.skus().stream().map(Variant::price).min(BigDecimal::compareTo).orElseThrow());
-        if (id == null) products.insert(row); else products.updateById(row);
+        if (id == null) {
+            products.insert(row);
+            cache.onCreated(row.getId());
+        } else {
+            // product(id,true) 已取得行锁。版本、资料和规格一起提交或回滚。
+            row.setContentVersion(row.getContentVersion()+1);
+            products.updateById(row);
+        }
 
         // 原地更新已有规格；防止后台旧表单覆盖下单/取消后的库存。
         var remaining = variants(row.getId(),true).stream().collect(Collectors.toMap(ProductSku::getId, v -> v));

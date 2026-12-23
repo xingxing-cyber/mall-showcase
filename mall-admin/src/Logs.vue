@@ -23,7 +23,7 @@
 import { ref,onMounted } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { api } from './api'
-const modules=['轮播图','系统公告','商品','分类','物流','售后','用户','优惠券','评价','系统设置','管理员','AI 管理','智能体','站内通知']
+const modules=['轮播图','系统公告','商品','分类','物流','售后','用户','优惠券','评价','系统设置','管理员','AI 管理','智能体','站内通知','限时秒杀','商品缓存']
 const area=ref(''),keyword=ref(''),page=ref(1),total=ref(0),rows=ref([]),loading=ref(true),failed=ref(false)
 let latest=0
 async function load(pageNo) {

@@ -6,10 +6,11 @@
 
 [启动与升级](docs/setup.md) · [商城验收](docs/features.md) · [AI 与知识库](docs/ai.md) · [架构图](docs/architecture.md) · [测试](docs/development.md) · [路线图](docs/roadmap.md) · [技术问答](docs/interview.md)
 
-## 十一个体验场景
+## 十二个体验场景
 
 | 场景 | 操作 | 重点观察 |
 | --- | --- | --- |
+| [商品多级缓存](docs/product-cache.md)，无需模型 | 连续打开同一件商品，进入系统日志 → 商品缓存。清理本机缓存后再打开商品。 | 观察 Caffeine 命中、Redis 命中与静态资料回源，库存和价格始终从数据库读取。 |
 | [限时秒杀](docs/flash-sales.md)，无需模型 | 在商品管理发布 1 个名额，两个买家确认抢购，成单后取消，再用另一个账号抢。 | 核对排队结果、库存和名额；同一人不能重复成单，退款和超时自动回补。 |
 | 交易与查单，无需模型 | 注册买家，选规格并下单，再问客服「我现在有什么订单？」 | 本地查单只展示当前用户的订单。模拟支付后重新打开会话，卡片状态随订单更新。 |
 | 按预算推荐，需要支持工具调用的聊天模型 | 问「轻薄笔记本电脑有什么颜色？」再问「6000 元以内呢？」 | 示例数据中只剩银灰色；商品卡使用数据库实际命中的规格。选择后手动加购。 |
@@ -54,7 +55,7 @@ python -X utf8 -u tests/verify.py --full
 
 | 目录 | 内容 |
 | --- | --- |
-| [mall](mall/) | Java 17、Spring Boot 3.5.6、Spring AI 1.1.8、MyBatis-Plus、MySQL、Redis；按业务模块组织的单体 API |
+| [mall](mall/) | Java 17、Spring Boot 3.5.6、Spring AI 1.1.8、MyBatis-Plus、MySQL、Caffeine、Redis；按业务模块组织的单体 API |
 | [mall-shop](mall-shop/) | Vue 3、Pinia、Element Plus；交易流程、客服抽屉与 SSE 解析 |
 | [mall-admin](mall-admin/) | 运营后台，单独的登录态与 `/admin/` 部署路径 |
 | [deploy](deploy/) | Windows 演示、增量迁移清单、前端镜像和 Nginx 反代 |

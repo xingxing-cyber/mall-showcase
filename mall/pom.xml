@@ -89,6 +89,10 @@
             <scope>runtime</scope>
         </dependency>
 
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
         <!-- Redis：缓存 + 库存锁 + 订单超时 ZSet + AI 限流 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

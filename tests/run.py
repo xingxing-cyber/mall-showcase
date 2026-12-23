@@ -234,7 +234,7 @@ def run(tmp, jar=JAR, rabbit=False):
                 time.sleep(.3)
         raise RuntimeError(name + ' timeout')
 
-    for port in (33481, 15393, 18392, 18493):
+    for port in (33481, 15393, 18392, 18393, 18493):
         with socket.socket() as sock:
             sock.bind((HOST, port))
     datadir = tmp / 'mysql'
@@ -377,6 +377,60 @@ def run(tmp, jar=JAR, rabbit=False):
                 "(SELECT COUNT(*) FROM knowledge_index),(SELECT COUNT(*) FROM knowledge_vector),(SELECT COUNT(*) FROM ai_chat_source)"],text=True)
             assert counts.strip().split()==['0']*5
             print('PASS cascading cleanup of knowledge files, chunks, indexes and vectors')
+            # Second JVM: independent Caffeine, same disposable MySQL and Redis.
+            from urllib.request import build_opener, ProxyHandler, Request
+            http=build_opener(ProxyHandler({}))
+            def call(path,token='',body=None,method=None,port=18392,code=0):
+                headers={'Content-Type':'application/json'}
+                if token: headers['Authorization']='Bearer '+token
+                request=Request(f'http://127.0.0.1:{port}/api/'+path,
+                                json.dumps(body).encode() if body else None,headers,method=method)
+                with http.open(request,timeout=15) as response:
+                    result=json.load(response)
+                assert result['code']==code,(path,result['code'])
+                return result['data']
+            panel='admin/product-cache'
+            token=call('auth/login',body=dict(username='admin',password=env['MALL_ADMIN_PASSWORD']))['token']
+            second=dict(env,SERVER_PORT='18393',LOGGING_FILE_NAME=str(tmp / 'second.log'))
+            launch('second-api',['java','-Xmx256m',*command[1:]],18393,second)
+            try:
+                category=call('admin/categories',token,dict(name='双实例回归',sort=3,parentId=0))
+                product=dict(name='第一版',categoryId=category,status=1,skus=[dict(skuName='标准',price=30,stock=5)])
+                pid=call('admin/products',token,product)
+                path=f'products/{pid}'
+                old=call(path)
+                assert call(path,port=18393)==old and call(panel,token,port=18393)['shared']['hits']==1
+                assert call(path,port=18393)==old and call(panel,token,port=18393)['hits']==1
+                revision=dict(product,name='第二版',skus=[dict(old['skus'][0],originalStock=5,price=25,skuName='升级版')])
+                call('admin/'+path,token,revision,'PUT')
+                # Node B has a live L1 copy of revision 1 and must not combine it with revision 2 prices.
+                current=call(path,port=18393)
+                assert current['name']=='第二版' and current['skus'][0]['skuName']=='升级版' and current['price']==25
+                assert call(path)==current
+                call('admin/products/status',token,dict(ids=[pid],status=0),'PUT',port=18393)
+                call(path,code=3002)
+                print('PASS cache: two JVMs, shared Redis hit, local reuse, cross-instance edit and unpublish')
+            finally:
+                processes['second-api'].terminate()
+                processes['second-api'].wait(timeout=20)
+            # Only stop the Redis process created above; never contact a demo or shared instance.
+            expected=call('products/1')
+            call(panel+'/local',token,method='DELETE')
+            prior=call(panel,token)['shared']
+            processes['redis'].terminate()
+            processes['redis'].wait(timeout=10)
+            assert call('products/1')==expected
+            failure=call(panel,token)['shared']
+            assert failure['errors']>prior['errors'] and failure['coolingDown'] and failure['loads']==prior['loads']+1
+            launch('restored-redis',['redis-server','--bind',HOST,'--port','15393','--save','','--maxmemory','64mb'],15393)
+            for _ in range(100):
+                if not call(panel,token)['shared']['coolingDown']: break
+                time.sleep(.1)
+            call(panel+'/local',token,method='DELETE')
+            assert call('products/1')==expected
+            call(panel+'/local',token,method='DELETE')
+            assert call('products/1')==expected and call(panel,token)['shared']['hits']>failure['hits']
+            print('PASS cache: isolated Redis outage, MySQL fallback, reconnect and shared cache recovery')
             server.shutdown()
     except Exception:
         for file in tmp.glob('*.log'):

@@ -1,6 +1,7 @@
 """HTTP checks for the disposable instance started by the test runner only."""
 import json
 import base64
+import socket
 from io import BytesIO
 from zipfile import ZipFile
 from xml.etree import ElementTree
@@ -93,6 +94,8 @@ assert api('user/info',ops)['role']=='OPS'
 api('admin/statistics',ops)
 api('admin/products',ops)
 api('admin/flash-sales',ops)
+api('admin/product-cache',ops,code=403)
+api('admin/product-cache/local',ops,method='DELETE',code=403)
 api('admin/staff',ops,code=403)
 api('admin/ai-settings',ops,code=403)
 api('admin/agents',ops,code=403)
@@ -1538,6 +1541,15 @@ def hybrid_search():
 hybrid_search()
 
 
+def cache(command):
+    assert os.environ['REDIS_PORT']=='15393' and os.environ['REDIS_HOST']=='127.0.0.1'
+    with socket.create_connection(('127.0.0.1',15393),timeout=2) as conn:
+        conn.sendall((command+'\r\n').encode('ascii'))
+        with conn.makefile('rb') as response:
+            value=response.readline().strip()
+            return response.read(int(value[1:])) if value.startswith(b'$') and value!=b'$-1' else value
+
+
 def flash_sales():
     from threading import Barrier
     manage='admin/flash-sales'
@@ -1590,14 +1602,6 @@ def flash_sales():
     winners=[i for i,state in enumerate(states) if state=='QUEUED']
     loser=states.index('FULL')
     # 模拟仅本场的 Redis 缓存丢失，不改其它键。只访问测试启动器的隔离端口。
-    import socket
-    def cache(command):
-        assert os.environ['REDIS_PORT']=='15393' and os.environ['REDIS_HOST']=='127.0.0.1'
-        with socket.create_connection(('127.0.0.1',15393),timeout=2) as conn:
-            conn.sendall((command+'\r\n').encode('ascii'))
-            with conn.makefile('rb') as response:
-                value=response.readline().strip()
-                return response.readline().strip() if value.startswith(b'$') and value!=b'$-1' else value
     assert cache(f'HGET mall:flash:{sale} left')==b'0'
     assert cache(f'DEL mall:flash:{sale}')==b':1'
     assert join(sale,loser)['state']=='FULL' and cache(f'HGET mall:flash:{sale} left')==b'0'
@@ -1645,3 +1649,78 @@ def flash_sales():
 
 
 flash_sales()
+
+
+def product_cache():
+    from threading import Barrier
+    panel='admin/product-cache'
+    api(panel,code=401)
+    api(panel,other,code=403)
+    api(panel+'/local',other,method='DELETE',code=403)
+    report=lambda: api(panel,admin)
+    clear=lambda: api(panel+'/local',admin,method='DELETE')
+    category=api('admin/categories',admin,dict(name='缓存测试',sort=3,parentId=0))
+    item=dict(name='缓存样品',categoryId=category,status=1,detail='公开详情',
+              skus=[dict(skuName='黑色',price=89,stock=10,attrs={'颜色':'黑色'})])
+    pid=api('admin/products',admin,item)
+    path=f'products/{pid}'
+    key=f'mall:product:content:v1:{pid}:1'
+    gate=Barrier(24)
+    def view(i):
+        gate.wait(timeout=10)
+        return api(path)
+    before=report()
+    with ThreadPoolExecutor(24) as pool:
+        rows=list(pool.map(view,range(24)))
+    after=report()
+    assert all(row==rows[0] for row in rows) and rows[0]['name']==item['name']
+    assert after['shared']['loads']==before['shared']['loads']+1 and after['liveReads']==before['liveReads']+24
+    assert after['hits']-before['hits']+after['misses']-before['misses']==24
+    assert 295<=int(cache('TTL '+key)[1:])<=420
+    stored=json.loads(cache('GET '+key))
+    assert stored['id']==pid and stored['version']==1 and stored['variants'][0]['attrs']=={'颜色':'黑色'}
+    assert not {'price','stock','sales','status'} & (stored.keys()|stored['variants'][0].keys())
+    assert api(path)==rows[0] and report()['hits']==after['hits']+1
+    clear()
+    assert report()['entries']==0 and api(path)==rows[0]
+    assert report()['shared']['hits']==after['shared']['hits']+1
+    print('PASS cache: 24 parallel detail reads, 1 content load, live fields excluded, L1 and Redis L2 hits')
+    sku=rows[0]['skus'][0]
+    api('admin/inventory',admin,dict(changes=[dict(id=sku['id'],originalStock=10,stock=8)]),'PUT')
+    assert api(path)['skus'][0]['stock']==8 and report()['shared']['loads']==after['shared']['loads']
+    draft=dict(item,name='修改后',skus=[dict(sku,price=39,stock=8,originalStock=8,skuName='白色',attrs={'颜色':'白色'})])
+    api('admin/'+path,admin,dict(draft,skus=[dict(draft['skus'][0],originalStock=1)]),'PUT',code=1001)
+    assert api(path)['name']==item['name'] and report()['shared']['loads']==after['shared']['loads']
+    api('admin/'+path,admin,draft,'PUT')
+    updated=api(path)
+    assert updated['name']=='修改后' and updated['price']==updated['skus'][0]['price']==39
+    assert updated['skus'][0]['attrs']=={'颜色':'白色'} and updated['skus'][0]['stock']==8
+    assert cache('EXISTS '+key)==b':1' and cache(f'EXISTS mall:product:content:v1:{pid}:2')==b':1'
+    for status in (0,1):
+        api('admin/products/status',admin,dict(ids=[pid],status=status),'PUT')
+        if not status: api(path,code=3002)
+        else: assert api(path)==updated
+    print('PASS cache: fresh inventory, rollback stability, immediate edit and shelf switch despite retained old versions')
+    key=f'mall:product:content:v1:{pid}:4'
+    clear()
+    assert cache('SET '+key+' malformed EX 40')==b'+OK'
+    assert api(path)==updated and report()['shared']['invalid']>0
+    assert json.loads(cache('GET '+key))['name']=='修改后'
+    clear()
+    assert cache('DEL '+key)==b':1'
+    assert cache('SET '+key+':lock other-owner EX 4')==b'+OK'
+    assert api(path)==updated and cache('GET '+key+':lock')==b'other-owner' and cache('EXISTS '+key)==b':0'
+    assert report()['shared']['waits']>0 and report()['shared']['bypasses']>0
+    assert api('admin/logs?module='+quote('商品缓存'),admin)['total']>=3
+    api('admin/'+path,admin,method='DELETE')
+    api(path,code=3001)
+    prior=report()
+    for _ in range(5): api(path,code=3001)
+    assert report()['negativeHits']==prior['negativeHits']+5 and report()['liveReads']==prior['liveReads']
+    api(f'products/{pid+1}',code=3001)
+    created=api('admin/products',admin,item)
+    assert created==pid+1 and api(f'products/{created}')['name']==item['name']
+    print('PASS cache: corrupt JSON repair, foreign lease preserved, delete, 5 negative hits, create after a prior miss')
+
+
+product_cache()
