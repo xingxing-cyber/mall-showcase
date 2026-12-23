@@ -2,6 +2,7 @@ package com.yourname.mall.module.order.mapper;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.*;
+import static com.yourname.mall.module.demo.mapper.DemoMapper.SAMPLES;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,7 +26,8 @@ public interface AdminOrderMapper {
         SELECT id,order_no AS orderNo,create_time AS createTime,pay_amount AS payAmount,status
         <if test="!export">,receiver_info AS receiverInfo,remark</if>
         FROM orders WHERE deleted=0
-        <if test="buyer != null">AND user_id=#{buyer}</if>
+        <if test="buyer != null">AND (user_id=#{buyer} OR user_id IN """ + SAMPLES + """
+        )</if>
         <if test="status != null">AND status=#{status}</if>
         <if test="keyword != null">AND order_no LIKE #{keyword}</if>
         <if test="start != null">AND create_time &gt;= #{start}</if>
@@ -46,7 +48,8 @@ public interface AdminOrderMapper {
                s.carrier,s.tracking,COALESCE(s.shipped,o.ship_time) AS shipped,o.pay_time AS paid
         FROM orders o LEFT JOIN shipment s ON s.order_no=o.order_no
         WHERE o.deleted=0 AND (o.status=1 OR s.order_no IS NOT NULL OR o.ship_time IS NOT NULL)
-        <if test="buyer != null">AND o.user_id=#{buyer}</if>
+        <if test="buyer != null">AND (o.user_id=#{buyer} OR o.user_id IN """ + SAMPLES + """
+        )</if>
         AND (o.order_no LIKE #{term} OR s.tracking LIKE #{term} OR s.carrier LIKE #{term})
         <if test="state == 0">AND o.status=1</if>
         <if test="state == 1">AND o.status!=1</if>
@@ -61,7 +64,8 @@ public interface AdminOrderMapper {
                o.receiver_info AS receiverInfo, o.remark,
                r.id AS refundId, r.reason, r.amount, r.created, r.decision, r.reply, r.reviewed
         FROM refund_request r JOIN orders o ON o.order_no=r.order_no
-        WHERE o.deleted=0 <if test="buyer != null">AND o.user_id=#{buyer}</if>
+        WHERE o.deleted=0 <if test="buyer != null">AND (o.user_id=#{buyer} OR o.user_id IN """ + SAMPLES + """
+        )</if>
         AND (o.order_no LIKE #{term} OR r.reason LIKE #{term})
         <if test="state != -1">AND r.decision=#{state}</if>
         ORDER BY (r.decision=0) DESC, r.id DESC

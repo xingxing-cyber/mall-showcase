@@ -494,6 +494,37 @@ def run(tmp, jar=JAR, rabbit=False):
             for _ in range(50):
                 if demoSql('SELECT COUNT(*) FROM product_sku')=='48': break
                 time.sleep(.1)
+            for _ in range(120):
+                if demoSql('SELECT COUNT(*) FROM orders WHERE user_id<0')=='240': break
+                time.sleep(.1)
+            assert demoSql('SELECT COUNT(*) FROM orders WHERE user_id<0')=='240'
+            assert demoSql('SELECT COUNT(DISTINCT DATE(pay_time)) FROM orders')=='30'
+            assert demoSql('SELECT COUNT(DISTINCT sku_id) FROM order_item')=='48'
+            assert demoSql('SELECT COUNT(DISTINCT spu_id) FROM review')=='24'
+            assert demoSql('SELECT COUNT(*) FROM flash_request WHERE state="ORDERED"')=='9'
+            assert demoSql('SELECT COUNT(*) FROM message_outbox WHERE state!="DONE"')=='0'
+            assert demoSql('SELECT COUNT(*) FROM ai_agent_execution')=='1'
+            assert demoSql('SELECT COUNT(*) FROM ai_invocation')=='0' and Model.requests==calls
+            assert demoSql("""SELECT COUNT(*) FROM orders o LEFT JOIN order_benefit b ON b.order_no=o.order_no
+                LEFT JOIN payment p ON p.order_id=o.id LEFT JOIN shipment s ON s.order_no=o.order_no
+                WHERE b.order_no IS NULL OR o.total_amount<>(SELECT SUM(total_price) FROM order_item WHERE order_id=o.id)
+                OR o.pay_amount<>o.total_amount+o.freight-b.member_discount-b.coupon_discount-b.points_used/100
+                OR (o.pay_time IS NULL)<>(p.id IS NULL) OR p.amount<>o.pay_amount OR p.status<>IF(o.status=5,3,1)
+                OR (o.ship_time IS NULL)<>(s.order_no IS NULL) OR o.ship_time<>s.shipped OR o.update_time>NOW()
+                OR b.reversed<>(o.status IN (4,5))""")=='0'
+            assert demoSql("""SELECT COUNT(*) FROM order_item i JOIN orders o ON o.id=i.order_id
+                LEFT JOIN stock_record s ON s.order_no=i.order_no AND s.sku_id=i.sku_id
+                WHERE s.id IS NULL OR i.quantity<>s.quantity OR s.status<>IF(o.status IN (4,5),2,1)""")=='0'
+            assert demoSql("""SELECT COUNT(*) FROM reward_account a WHERE a.points<>(SELECT COALESCE(SUM(points_delta),0)
+                FROM reward_ledger l WHERE l.user_id=a.user_id) OR a.growth<>(SELECT COALESCE(SUM(growth_delta),0)
+                FROM reward_ledger l WHERE l.user_id=a.user_id)""")=='0'
+            assert demoSql("""SELECT COUNT(*) FROM order_benefit b LEFT JOIN user_coupon c ON b.user_id=c.user_id AND b.coupon_id=c.campaign_id
+                WHERE b.coupon_id IS NOT NULL AND (c.user_id IS NULL OR NOT (c.order_no <=> IF(b.reversed,NULL,b.order_no)))""")=='0'
+            assert demoSql("""SELECT COUNT(*) FROM user_coupon u JOIN coupon_campaign c ON c.id=u.campaign_id
+                LEFT JOIN orders o ON o.order_no=u.order_no WHERE u.claimed_at<c.starts OR u.claimed_at>=c.ends
+                OR o.create_time<u.claimed_at OR o.create_time>=c.ends""")=='0'
+            assert demoSql('SELECT COUNT(DISTINCT decision) FROM refund_request')=='3'
+            print('PASS showcase history: rolling 30 days, payments, line totals, stock, coupon, points, refunds, local tool execution')
             catalog=demo('products?categoryId=1&pageSize=30')
             assert catalog['total']==len({p['mainImage'] for p in catalog['records']})==24
             assert [demo('products?categoryId='+str(c))['total'] for c in (11,12,13)]==[8,8,8]
@@ -520,11 +551,50 @@ def run(tmp, jar=JAR, rabbit=False):
             blocked('auth/login',method='POST')
             blocked('auth/register',method='POST')
             one,two=[demo('demo/guest',method='POST') for _ in range(2)]
+            # A restart on the existing volume must not duplicate snapshots or lose either private account.
+            processes['showcase-api'].terminate()
+            processes['showcase-api'].wait(timeout=20)
+            # Simulate a night of downtime. Shift only the synthetic calendar back, never a guest.
+            calendar=(ROOT/'mall/src/main/resources/db/showcase-calendar.sql').read_text(encoding='utf8')
+            demoSql('SET @days=-1;'+calendar.split(';',1)[1])
+            assert demoSql('SELECT DATEDIFF(CURRENT_DATE,MAX(pay_time)) FROM orders WHERE user_id<0')=='1'
+            own_time=demoSql('SELECT MAX(create_time) FROM orders WHERE user_id>0')
+            launch('showcase-restart',['java','-Xmx256m',*command[1:]],18393,showcase)
+            for _ in range(120):
+                if 'Showcase history ready' in (tmp/'showcase-restart.log').read_text(encoding='utf8',errors='replace'): break
+                time.sleep(.1)
+            else: raise AssertionError('showcase restart did not finish')
+            assert demoSql('SELECT COUNT(*) FROM orders WHERE user_id<0')=='240'
+            assert demoSql('SELECT COUNT(*) FROM ai_agent_execution')=='1'
+            assert demoSql('SELECT stock FROM product_sku WHERE id=25')=='7'
+            assert demoSql('SELECT sales FROM product_spu WHERE id=13')=='55'
+            assert demoSql('SELECT DATEDIFF(CURRENT_DATE,MAX(pay_time)) FROM orders WHERE user_id<0')=='0'
+            assert demoSql('SELECT MAX(create_time) FROM orders WHERE user_id>0')==own_time
+            assert demoSql('SELECT COUNT(*) FROM shipment s JOIN orders o USING(order_no) WHERE s.shipped<>o.ship_time')=='0'
+            stockBefore=demoSql('SELECT SUM(stock) FROM product_sku')
+            assert demoSql('SELECT COUNT(*) FROM login_event')=='2'
+            assert demoSql('SELECT COUNT(*) FROM staff_role r JOIN `user` u ON u.id=r.user_id WHERE u.status=1 AND u.id<0')=='3'
+            assert demoSql('SELECT COUNT(*) FROM shop_image')=='72'
+            assert demoSql('SELECT COUNT(*) FROM knowledge_vector WHERE OCTET_LENGTH(embedding)=1024')=='4'
+            assert demoSql('SELECT COUNT(*) FROM ai_chat_source')=='1'
+            assert demoSql('SELECT COUNT(*) FROM ai_agent_store')=='0'
+            assert demoSql('SELECT COUNT(*) FROM ai_invocation')=='0'
+            assert demoSql('SELECT COUNT(*) FROM ai_rag_config WHERE enabled=1')=='0'
+            assert Model.requests==calls
             a,b=one['token'],two['token']
             uid=one['user']['id']
             assert one['user']['role']=='DEMO' and demo('user/info',a)==one['user']!=two['user']
             blocked('user/info',a,port=18392)
-            no=demo('orders',a)[0]['orderNo']
+            mine=demo('orders',a)
+            assert {o['status'] for o in mine}=={2,3,5,6}
+            no=mine[0]['orderNo']
+            assert demo('messages',a)['total']>=6 and demo('user/favorites',a)
+            assert demo('benefits',a)['account']['growth']==499
+            assert demo('admin/flash-sales',a)['page']['total']==3
+            assert demo('admin/statistics',a)['totals']['paidOrders']==206
+            trend=demo('admin/statistics/period?days=30',a)['trend']
+            assert len(trend)==30 and sum(x['orders'] for x in trend)==206 and sum(x['refunds'] for x in trend)==15
+            assert sum(x['buyers'] for x in trend)==72 and sum(x['buyers'] for x in trend[-7:])>0
             assert demo('orders/'+no,a)['status']==2 and demo('orders',b)[0]['orderNo']!=no
             demo('orders/'+no,b,code=1003)
             carts=demo('cart',a)
@@ -552,6 +622,15 @@ def run(tmp, jar=JAR, rabbit=False):
             assert '无线降噪耳机' in demo('ai/chat',a,dict(message='推荐耳机'))['content']
             assert Model.requests>calls and demo('ai/quota',a)['limit']==20 and demo('ai/quota',a)['remaining']==19
             assert demo('ai/quota',b)['remaining']==20
+            assert int(demoSql('SELECT COUNT(*) FROM ai_invocation'))>0
+            # Every table except the explicit live storefront publication now has real or sample rows.
+            tables=demoSql('SHOW TABLES').splitlines()
+            empty=demoSql(' UNION ALL '.join(f"SELECT '{t}' WHERE NOT EXISTS (SELECT 1 FROM `{t}`)" for t in tables))
+            assert empty=='ai_agent_store',empty
+            audit=(ROOT/'deploy/check-showcase.sql').read_text(encoding='utf8')
+            results=demoSql(audit).splitlines()
+            assert results[0]=='72' and results[1].split()[:5]==['240','30','206','15','5']
+            assert results[3:6]==['0']*3 and {r.split()[0] for r in results[6:]}==set(tables)
             calls=Model.requests
             blocked('admin/orders')
             blocked('demo/tools')
@@ -560,15 +639,34 @@ def run(tmp, jar=JAR, rabbit=False):
                          'admin/product-cache','admin/protection','admin/orders/refunds'):
                 demo(path,a)
             orders=demo('admin/orders',a)
-            assert orders['total']==2 and {row['orderNo'] for row in orders['records']}=={no,submitted_no}
+            assert orders['total']==245 and {no,submitted_no}<={row['orderNo'] for row in orders['records']}
             assert no not in str(demo('admin/orders',b)) and submitted_no not in str(demo('admin/orders',b))
             shipments=demo('admin/orders/shipments',a)
-            assert shipments['total']==1 and shipments['records'][0]['orderNo']==no
+            assert shipments['total']>200 and no in str(shipments)
             assert no not in str(demo('admin/orders/shipments',b))
             users=demo('admin/users',a)
-            assert users['total']==1 and users['records'][0]['id']==uid and two['user']['username'] not in str(users)
+            assert users['total']==73 and users['records'][0]['id']==uid and two['user']['username'] not in str(users)
             coupons=demo('admin/coupons',a)
-            assert coupons['total']==1 and coupons['records'][0]['id']==coupon
+            assert coupons['total']==4 and coupons['records'][0]['id']==coupon
+            sample=demo('demo/users/-1/orders',a)
+            assert len(sample)==5 and demo('demo/benefits/-1',a)['total']>0
+            public=sample[0]['orderNo']
+            snapshot=demo('demo/orders/8800000000000000230',a)['fulfillment']
+            assert snapshot['shipments'] and snapshot['payment']['status']==3 and snapshot['refunds'][0]['decision']==1
+            assert snapshot['benefits']['reversed'] and snapshot['benefits']['couponDiscount']==50 and snapshot['benefits']['pointsUsed']==300
+            assert demo('demo/example-run',a)['state']=='DECLINED'
+            refund_no=next(row['orderNo'] for row in mine if row['status']==5)
+            refund=demo('demo/orders/'+refund_no,a)['fulfillment']
+            assert refund['payment']['status']==3 and refund['payment']['amount']==refund['refunds'][0]['amount']
+            assert demo('demo/orders/'+public,b)['items'] and demo('demo/orders/'+no,a)['fulfillment']['shipments']
+            demo('orders/'+public,a,code=1003)
+            for path in ('demo/orders/'+no,'demo/orders/'+submitted_no,f'demo/users/{uid}/orders',f'demo/benefits/{uid}'):
+                demo(path,b,code=1004)
+            assert demo('admin/orders?keyword='+submitted_no,b)['total']==0
+            assert demo('admin/orders/refunds?keyword='+next(x['orderNo'] for x in mine if x['status']==6),b)['total']==0
+            assert demo('admin/orders/shipments?keyword='+no,b)['total']==0
+            assert demo('admin/users?keyword='+one['user']['username'],b)['total']==0
+            assert demo('admin/statistics',a)['totals']['paidOrders']==206
             tools=demo('demo/tools',a)
             assert len(tools)==6 and all('inputSchema' in tool for tool in tools)
             hit=demo('demo/tools/test',a,dict(tool='searchProducts',arguments=dict(keyword='耳机')))
@@ -590,11 +688,16 @@ def run(tmp, jar=JAR, rabbit=False):
                 if demoSql(f'SELECT COUNT(*) FROM `user` WHERE id={uid}')=='0': break
                 time.sleep(.1)
             else: raise AssertionError('guest cleanup not completed')
-            for table in ('demo_guest','cart','user_address','user_coupon','orders','ai_chat_session','product_mark'):
+            for table in ('demo_guest','cart','user_address','user_coupon','orders','ai_chat_session','product_mark','reward_account','reward_ledger','order_benefit','message_read'):
                 assert demoSql(f'SELECT COUNT(*) FROM {table} WHERE user_id={uid}')=='0',table
-            for table in ('order_item','shipment','coupon_campaign'):
-                assert demoSql(f'SELECT COUNT(*) FROM {table}')=='1',table
-            assert demoSql('SELECT COUNT(*) FROM ai_chat_message')=='0' and demo('user/info',b)==two['user']
+            for table in ('order_item','shipment','payment','stock_record','refund_request'):
+                assert demoSql(f'SELECT COUNT(*) FROM {table} t LEFT JOIN orders o ON t.order_no=o.order_no WHERE o.id IS NULL')=='0',table
+            assert demoSql(f'SELECT COUNT(*) FROM shop_message WHERE recipient={uid}')=='0'
+            assert demoSql(f'SELECT COUNT(*) FROM coupon_campaign WHERE id={coupon}')=='0'
+            assert demoSql('SELECT COUNT(*) FROM login_event')=='1'
+            assert demoSql('SELECT SUM(stock) FROM product_sku')==stockBefore
+            assert demoSql('SELECT COUNT(*) FROM ai_chat_message')=='4' and demo('user/info',b)==two['user']
+            assert len(demo('orders',b))==4 and demo('admin/orders',b)['total']==244
             assert demoSql("SELECT COUNT(*) FROM `user` WHERE username='admin'")=='1'
             print('PASS showcase: isolated guests, real capped model chat, real offline tools, read-only admin, demo order submission without payment, expiry and scoped cleanup')
             server.shutdown()

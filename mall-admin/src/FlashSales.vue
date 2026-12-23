@@ -11,7 +11,7 @@
     <template v-else>
       <div class="record labels"><span>活动 / 商品</span><span>秒杀价</span><span>开始 / 结束</span><span>名额与订单</span><span>状态</span><span>操作</span></div>
       <div v-for="r in board.records" :key="r.id" class="record">
-        <div><b>{{ r.name }}</b><small>#{{ r.id }} · {{ r.skuName }}</small></div>
+        <div><b>{{ r.name }}</b><small>{{ $demo && r.id < 0 ? '演示场次' : `#${r.id}` }} · {{ r.skuName }}</small></div>
         <div><strong>{{ money(r.price) }}</strong><small>原价 {{ money(r.listPrice) }}</small></div>
         <div>{{ stamp(r.startsAt) }}<small>至 {{ stamp(r.endsAt) }}</small></div>
         <div>剩余 {{ r.remaining }} / {{ r.quota }}<small>排队 {{ r.queued }} · 有效订单 {{ r.quota-r.remaining-r.queued }} · 失败 {{ r.failed }}</small></div>

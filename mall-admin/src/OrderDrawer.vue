@@ -11,6 +11,11 @@
         <dt>收货地址</dt><dd>{{ address.province }} {{ address.city }} {{ address.district }} {{ address.detail }}</dd>
         <template v-if="order.remark"><dt>备注</dt><dd>{{ order.remark }}</dd></template>
       </dl>
+      <article v-if="auth.demo && detail.payment">
+        <b>模拟支付 · {{ detail.payment.status === 3 ? '已全额退款' : '支付成功' }} · {{ money(detail.payment.amount) }}</b>
+        <p>支付流水 {{ detail.payment.number }}</p>
+        <p>支付时间 {{ time(detail.payment.paidAt) }}</p>
+      </article>
       <article v-if="detail.benefits?.tier">
         <b>{{ detail.benefits.tier }} · 订单优惠{{ detail.benefits.reversed ? '（已撤销）' : '' }}</b>
         <p>会员减免 {{ money(detail.benefits.memberDiscount) }} · 积分抵扣 {{ money(detail.benefits.pointsUsed / 100) }}</p>
@@ -79,9 +84,9 @@ const title = computed(() => props.mode==='refunds' ? '退款申请详情' : pro
 let latest = 0
 async function view(row) {
   const current = ++latest
-  // 演示身份复用买家订单详情，由服务端校验归属。
+  // 演示后台仅可读本人及公共模拟订单，不借用买家接口。
   const [goods, fulfillment] = auth.demo
-    ? await api.get(`/orders/${row.orderNo}`).then(data => [data.items, data.fulfillment])
+    ? await api.get(`/demo/orders/${row.orderNo}`).then(data => [data.items, data.fulfillment])
     : await Promise.all([
         api.get(`/admin/orders/${row.id}/items`),
         api.get(`/admin/orders/${row.orderNo}/fulfillment`)

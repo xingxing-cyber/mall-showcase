@@ -20,7 +20,7 @@
           <h3>进行中的 AI 对话 · 全站</h3>
           <strong>{{ ai.shared?.active ?? '—' }}</strong> / {{ ai.parallel }} 个
           <div class="track" v-if="ai.shared"><div :style="{width:percent(ai.shared.active,ai.parallel)}"></div></div>
-          <p v-if="$demo">演示站未接通外部模型，本地查单与工具试算不消耗模型额度。</p>
+          <p v-if="$demo">每个体验账号每天最多与真实 AI 对话 20 轮，本地查单与工具试算不消耗模型额度。</p>
           <p v-else>每人每天 {{ ai.daily }} 轮，同时最多 {{ ai.personal }} 个对话。普通客服和导购共享额度。</p>
         </article>
       </div>

@@ -2,6 +2,7 @@ package com.yourname.mall.module.admin.mapper;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.apache.ibatis.annotations.*;
+import static com.yourname.mall.module.demo.mapper.DemoMapper.SAMPLES;
 
 import java.util.List;
 import java.util.Map;
@@ -27,7 +28,8 @@ public interface AdminUserMapper {
                (SELECT COUNT(*) FROM orders o WHERE o.user_id=u.id AND o.deleted=0) AS orderCount
         FROM `user` u LEFT JOIN reward_account r ON r.user_id=u.id
         WHERE deleted=0 AND username!='admin' AND NOT EXISTS (SELECT 1 FROM staff_role s WHERE s.user_id=u.id)
-        <if test="buyer != null">AND u.id=#{buyer}</if>
+        <if test="buyer != null">AND (u.id=#{buyer} OR u.id IN """ + SAMPLES + """
+        )</if>
         AND (username LIKE #{term} OR nickname LIKE #{term}) ORDER BY id DESC
         </script>
         """)

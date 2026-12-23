@@ -71,13 +71,14 @@ public class SecurityConfig {
                                     "/api/products","/api/products/*","/api/products/*/reviews","/api/categories",
                                     "/api/media/*","/api/flash-sales").permitAll()
                             .requestMatchers(HttpMethod.POST,"/api/demo/guest").permitAll()
-                            // 后台仅开放逐项审核过的查询；用户、订单、优惠券均由服务层限定为当前访客。
+                            // 后台仅开放逐项审核过的查询；仅本人及明确标记的公共样例。
                             .requestMatchers(HttpMethod.GET,"/api/admin/statistics","/api/admin/statistics/period",
                                     "/api/admin/products","/api/admin/products/{id:[0-9]+}","/api/admin/inventory",
                                     "/api/admin/flash-sales","/api/admin/banners","/api/admin/announcements",
                                     "/api/admin/orders","/api/admin/orders/shipments","/api/admin/orders/refunds",
                                     "/api/admin/users","/api/admin/coupons","/api/admin/product-cache",
-                                    "/api/admin/protection","/api/demo/tools").hasRole("DEMO")
+                                    "/api/admin/protection","/api/demo/tools",
+                                    "/api/demo/orders/*","/api/demo/users/*/orders","/api/demo/benefits/*","/api/demo/example-run").hasRole("DEMO")
                             .requestMatchers(HttpMethod.GET,"/api/user/info","/api/user/summary","/api/user/favorites",
                                     "/api/user/favorites/*","/api/user/history","/api/cart","/api/orders","/api/orders/*",
                                     "/api/addresses","/api/coupons","/api/benefits","/api/messages","/api/messages/unread",

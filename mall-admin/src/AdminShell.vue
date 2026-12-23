@@ -25,7 +25,7 @@
         </router-link>
       </header>
       <div class="content">
-        <div v-if="auth.demo" class="demo-note"><strong>演示模式 · 后台只读</strong> 经营统计汇总演示站数据，用户和交易明细仅展示你的示例数据。</div>
+        <div v-if="auth.demo" class="demo-note"><strong>演示模式 · 后台只读</strong> 经营报表为近 30 天模拟数据。明细可查看示例买家和你自己的记录。</div>
         <div class="title"><h1>{{ route.name }}</h1><el-button :icon="Refresh" @click="refresh">刷新</el-button></div>
         <router-view :key="route.path + version" />
       </div>

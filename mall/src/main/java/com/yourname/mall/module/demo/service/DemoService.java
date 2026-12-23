@@ -1,6 +1,13 @@
 package com.yourname.mall.module.demo.service;
 
 import com.yourname.mall.common.util.JwtUtil;
+import com.yourname.mall.common.util.UserContext;
+import com.yourname.mall.common.exception.BusinessException;
+import com.yourname.mall.common.result.ResultCode;
+import com.yourname.mall.module.admin.service.AdminUserService;
+import com.yourname.mall.module.benefit.service.RewardService;
+import com.yourname.mall.module.order.service.OrderService;
+import com.yourname.mall.module.order.service.OrderViewService;
 import com.yourname.mall.module.agent.service.ToolRegistry;
 import com.yourname.mall.module.benefit.mapper.CouponMapper;
 import com.yourname.mall.module.demo.mapper.DemoMapper;
@@ -24,6 +31,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DemoService {
     private final DemoMapper demo;
+    private final OrderService orders;
+    private final OrderViewService views;
+    private final AdminUserService buyers;
+    private final RewardService rewards;
     private final UserMapper users;
     private final UserService accounts;
     private final CouponMapper coupons;
@@ -48,17 +59,56 @@ public class DemoService {
         user.setStatus(0);
         users.insert(user);
         long uid=user.getId();
+        demo.signIn(user.getUsername());
         demo.campaign();
         long campaign=coupons.lastId();
         demo.tag(uid,campaign);
         coupons.grant(uid,campaign);
         demo.address(uid);
         demo.cart(uid);
-        // 已发货快照仅用于查询，不能进入下单、扣库存或支付流程。
-        String no="99"+String.format(java.util.Locale.ROOT,"%017d",uid);
-        if (demo.order(uid,no)!=1 || demo.item(no)!=1) throw new IllegalStateException("缺少演示商品");
-        demo.ship(no);
+        // Only historical snapshots: the visitor's new orders still use the normal checkout transaction.
+        if (demo.examples(uid)!=4 || demo.exampleItems(uid)!=4) throw new IllegalStateException("缺少演示商品");
+        demo.payments(uid);
+        demo.stock(uid);
+        demo.ship(uid);
+        demo.afterSales(uid);
+        demo.benefits(uid);
+        demo.earned(uid);
+        demo.account(uid);
+        demo.notifications(uid);
+        demo.reads(uid);
+        demo.preferences(uid);
         return Map.of("token",jwt.generate(uid,user.getUsername(),"DEMO",0,3600),"user",accounts.getById(uid));
+    }
+
+    // Admin-only showcase projections. Buyer APIs and local AI order lookup remain owner-only.
+    @Transactional(readOnly=true)
+    public Map<String,Object> detail(String no) {
+        Long owner=demo.visibleOwner(UserContext.requireUserId(),no);
+        if (owner==null) throw BusinessException.of(ResultCode.NOT_FOUND,"订单不存在");
+        var order=views.detail(owner,no);
+        var fulfillment=new java.util.HashMap<>(order.getFulfillment());
+        fulfillment.put("payment",demo.payment(no));
+        return Map.of("items",order.getItems(),"fulfillment",fulfillment);
+    }
+
+    public Map<String,Object> exampleRun() {
+        return demo.exampleRun();
+    }
+
+    private void requireVisible(long id) {
+        if (id!=UserContext.requireUserId() && demo.sample(id)==0)
+            throw BusinessException.of(ResultCode.NOT_FOUND,"买家不存在");
+    }
+
+    public List<Map<String,Object>> transactions(long id) {
+        requireVisible(id);
+        return buyers.orders(id);
+    }
+
+    public Map<String,Object> ledger(long id,int pageNo) {
+        requireVisible(id);
+        return rewards.member(id,pageNo);
     }
 
     // 只承认明确审查过的只读工具，新注册的工具不自动对外开放。
@@ -80,6 +130,17 @@ public class DemoService {
         if (!enabled) return;
         for (var row : demo.expired()) {
             long id=row.userId();
+            // Reuse the normal idempotent release before deleting any stock or benefit records.
+            for (String no:demo.pending(id)) orders.cancel(id,no);
+            demo.removeSignIn(id);
+            demo.removeLedger(id);
+            demo.removeRewards(id);
+            demo.removeBenefits(id);
+            demo.removeReads(id);
+            demo.removeInbox(id);
+            demo.removeRefunds(id);
+            demo.removePayments(id);
+            demo.removeStock(id);
             demo.messages(id);
             demo.sessions(id);
             demo.shipments(id);

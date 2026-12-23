@@ -11,12 +11,13 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
 
-/** Seeds extra catalog items only for an explicitly isolated showcase deployment. */
+/** Seeds the catalog and its related business history only for an explicitly isolated showcase deployment. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class ShowcaseProductSeeder implements ApplicationRunner {
     private final DataSource dataSource;
+    private final ShowcaseHistory history;
 
     @Value("${mall.demo.enabled:false}")
     private boolean demoEnabled;
@@ -38,6 +39,7 @@ public class ShowcaseProductSeeder implements ApplicationRunner {
         populator.setSqlScriptEncoding("UTF-8");
         populator.addScript(new ClassPathResource("db/showcase-seed-products.sql"));
         populator.execute(dataSource);
-        log.info("Showcase catalog seed applied (idempotent; legacy sample content upgraded; stock and sales preserved).");
+        history.refresh();
+        log.info("Showcase catalog seed applied (idempotent; legacy sample content upgraded; existing stock and nonzero sales preserved).");
     }
 }

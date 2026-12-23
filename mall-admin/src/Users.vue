@@ -10,7 +10,7 @@
       <div v-for="row in result.records" :key="row.id" class="record" role="row">
         <div role="cell" class="buyer">
           <el-avatar :src="row.avatar || undefined">{{ (row.nickname || row.username).slice(0,1) }}</el-avatar>
-          <div><b>{{ row.nickname || row.username }}</b><small>{{ auth.demo ? '临时账号' : row.username }} · ID {{ row.id }}</small></div>
+          <div><b>{{ row.nickname || row.username }}</b><small>{{ auth.demo ? (row.id < 0 ? `示例买家 · ${row.username}` : '我的体验账号') : `${row.username} · ID ${row.id}` }}</small></div>
         </div>
         <span role="cell" class="time">{{ time(row.createTime) }}</span>
         <span role="cell" class="count">{{ row.orderCount }} <span class="compact-label">笔订单</span></span>
@@ -48,7 +48,7 @@ const show = ref(false), buyer = ref({}), orders = ref([]), changing = ref(null)
 
 const time = value => String(value).replace('T',' ').slice(0,19)
 async function view(row) {
-  orders.value = await api.get(auth.demo ? '/orders' : `/admin/users/${row.id}/orders`)
+  orders.value = await api.get(`/${auth.demo ? 'demo' : 'admin'}/users/${row.id}/orders`)
   buyer.value = row
   show.value = true
 }

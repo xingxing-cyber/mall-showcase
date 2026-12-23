@@ -22,6 +22,20 @@ public class DemoController {
     @PostMapping("/guest")
     public Result<?> guest() { return Result.success(demo.guest()); }
 
+    @GetMapping("/orders/{no}")
+    public Result<?> detail(@PathVariable String no) { return Result.success(demo.detail(no)); }
+
+    @GetMapping("/users/{id}/orders")
+    public Result<?> transactions(@PathVariable long id) { return Result.success(demo.transactions(id)); }
+
+    @GetMapping("/benefits/{id}")
+    public Result<?> ledger(@PathVariable long id,@RequestParam(defaultValue="1") int pageNo) {
+        return Result.success(demo.ledger(id,pageNo));
+    }
+
+    @GetMapping("/example-run")
+    public Result<?> exampleRun() { return Result.success(demo.exampleRun()); }
+
     @GetMapping("/tools")
     public Result<?> tools() { return Result.success(demo.catalog()); }
 

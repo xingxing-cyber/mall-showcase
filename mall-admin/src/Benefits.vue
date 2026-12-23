@@ -6,7 +6,7 @@
       <small>等级根据确认收货后的成长值自动调整，退款后扣回。</small>
     </form>
     <el-table :data="result.records" v-loading="loading" empty-text="没有找到买家">
-      <el-table-column label="买家" min-width="180"><template #default="{row}"><b>{{ row.nickname || row.username }}</b><small>{{ auth.demo ? '临时账号' : row.username }} · #{{ row.id }}</small></template></el-table-column>
+      <el-table-column label="买家" min-width="180"><template #default="{row}"><b>{{ row.nickname || row.username }}</b><small>{{ auth.demo ? (row.id < 0 ? `示例买家 · ${row.username}` : '我的体验账号') : `${row.username} · #${row.id}` }}</small></template></el-table-column>
       <el-table-column label="会员等级" min-width="130"><template #default="{row}">{{ row.tier.name }}<small>{{ row.tier.percent===100 ? '基础权益' : `全场 ${row.tier.percent/10} 折` }}</small></template></el-table-column>
       <el-table-column prop="growth" label="成长值" min-width="108" />
       <el-table-column prop="points" label="积分余额" min-width="112" />
@@ -44,7 +44,7 @@ async function load(pageNo) {
   } finally { loading.value=false }
 }
 async function view(row,pageNo) {
-  detail.value=await api.get(auth.demo ? '/benefits' : `/admin/benefits/${row.id}`,{params:{pageNo}})
+  detail.value=await api.get(`/${auth.demo ? 'demo' : 'admin'}/benefits/${row.id}`,{params:{pageNo}})
   buyer.value=row
   historyPage.value=pageNo
   visible.value=true
