@@ -87,6 +87,14 @@ def start():
                MALL_ADMIN_PASSWORD=admin.read_text(encoding='ascii').strip(), JWT_SECRET=keys['jwt'],
                MALL_PAY_SECRET=keys['pay'], SPRING_PROFILES_ACTIVE='prod', SERVER_ADDRESS=HOST,
                SERVER_PORT='8080', LOGGING_FILE_NAME=str(DATA / 'app.log'))
+    if '--rabbit' in sys.argv:
+        # 只允许显式连接本地 broker。与隔离测试使用不同的队列名。
+        port = os.environ.get('MALL_DEMO_RABBIT_PORT','5672')
+        if not port.isdigit() or not 1<=int(port)<=65535:
+            sys.exit('请设置有效的 MALL_DEMO_RABBIT_PORT')
+        env.update(MALL_DELIVERY_RABBIT='true',MALL_DELIVERY_QUEUE='mall.notification.demo',
+                   SPRING_RABBITMQ_HOST=HOST,SPRING_RABBITMQ_PORT=port)
+        print('站内通知使用本机 RabbitMQ；队列不可用时任务将保留并重试。')
     children = {}
 
     def launch(name, cmd, port, cwd=DATA, child_env=None):

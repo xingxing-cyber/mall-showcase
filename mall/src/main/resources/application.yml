@@ -7,6 +7,22 @@ server:
 spring:
   application:
     name: mall
+  task:
+    scheduling:
+      pool:
+        size: 2
+  rabbitmq:
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        missing-queues-fatal: false
+        prefetch: 16
 
   profiles:
     active: dev
@@ -50,6 +66,10 @@ knife4j:
     language: zh_cn
 
 management:
+  # 队列故障不阻断交易与本地任务持久化，投递健康度从系统日志查看。
+  health:
+    rabbit:
+      enabled: false
   endpoints:
     web:
       exposure:

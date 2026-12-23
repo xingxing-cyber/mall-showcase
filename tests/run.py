@@ -214,7 +214,7 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(b'data: [DONE]\n\n')
 
 
-def run(tmp, jar=JAR):
+def run(tmp, jar=JAR, rabbit=False):
     if not __debug__:
         sys.exit('Run tests without Python -O / PYTHONOPTIMIZE (assertions required)')
     processes = {}
@@ -303,10 +303,70 @@ def run(tmp, jar=JAR):
                        MALL_PAY_SECRET=secrets.token_hex(32), SPRING_PROFILES_ACTIVE='prod',
                        MYSQL_PASSWORD='', REDIS_PASSWORD='', LOGGING_FILE_NAME=str(tmp / 'app.log'),
                        MALL_ORDER_TIMEOUT_SECONDS='15', MALL_ORDER_SCAN_INTERVAL_MS='500')
-            launch('api', ['java', '-Dfile.encoding=UTF-8', '-jar', str(jar)], 18392, env)
+            env.update(MALL_DELIVERY_INTERVAL_MS='150',MALL_DELIVERY_RABBIT=str(rabbit).lower())
+            if rabbit:
+                import pika
+                env.update(SPRING_RABBITMQ_HOST=HOST,SPRING_RABBITMQ_PORT='15683',
+                           MALL_DELIVERY_QUEUE='mall.notification.isolated')
+            # Disposable records: rolled-back insert, abandoned claims, lost receipt, exhausted lease.
+            sp.run(client+['mall'],input=b"""
+                START TRANSACTION;
+                INSERT INTO message_outbox(event_id,business_key,recipient,kind,title,body)
+                    VALUES(UUID(),'rollback',999999,'shipment','rollback','private');
+                ROLLBACK;
+                INSERT INTO message_outbox(event_id,business_key,recipient,kind,title,body,state,attempts)
+                    VALUES(UUID(),'orphan',999999,'shipment','orphan','private','SENDING',1),
+                          (UUID(),'receipt',999999,'shipment','receipt','private','SENT',1),
+                          (UUID(),'exhausted',999999,'refund','exhausted','private','SENDING',6);
+            """,check=True)
+            command=['java', '-Dfile.encoding=UTF-8', '-jar', str(jar)]
+            if rabbit:
+                # Refuse AMQP connections only for this process. Never stop a shared broker.
+                with socket.socket() as unavailable:
+                    unavailable.bind((HOST,0))
+                    offline=dict(env,SPRING_RABBITMQ_PORT=str(unavailable.getsockname()[1]))
+                    launch('offline-api',command,18392,offline)
+                    for _ in range(100):
+                        state=sp.check_output(client+['mall','-NBr','-e',
+                            "SELECT state,failure FROM message_outbox WHERE business_key='orphan'"],text=True)
+                        if state.split()==['RETRY','PUBLISH_ERROR']: break
+                        time.sleep(.1)
+                    else: raise AssertionError('broker outage did not schedule a retry')
+                    processes['offline-api'].terminate()
+                    processes['offline-api'].wait(timeout=20)
+                    print('PASS unavailable RabbitMQ leaves a durable retry before API restart')
+            launch('api',command,18392,env)
             time.sleep(2)
             sp.run([sys.executable, '-X', 'utf8', str(ROOT / 'tests/smoke.py')],
                    env=dict(env, MALL_TEST_ISOLATED='1'), check=True)
+            def scalar(sql):
+                return sp.check_output(client+['mall','-NBr','-e',sql],text=True).strip()
+            if rabbit:
+                # Publish an identical ID repeatedly, then a sentinel. Consumption of the sentinel
+                # proves the listener drained the preceding deliveries on this dedicated queue.
+                connection=pika.BlockingConnection(pika.ConnectionParameters(HOST,15683))
+                try:
+                    channel=connection.channel()
+                    channel.confirm_delivery()
+                    new_id=scalar('SELECT UUID()')
+                    sentinel=scalar('SELECT UUID()')
+                    scalar(f"""INSERT INTO message_outbox(event_id,business_key,recipient,kind,title,body,state,next_at)
+                        VALUES ('{new_id}','duplicate',999999,'shipment','duplicate','test','SENT',NULL),
+                               ('{sentinel}','last',999999,'shipment','last','test','SENT',NULL)""")
+                    for eid in [new_id]*8+[sentinel]:
+                        channel.basic_publish('',env['MALL_DELIVERY_QUEUE'],eid.encode(),mandatory=True)
+                    for _ in range(100):
+                        if scalar("SELECT state FROM message_outbox WHERE business_key='last'")=='DONE': break
+                        time.sleep(.1)
+                    assert scalar("SELECT COUNT(*) FROM shop_message WHERE title IN ('duplicate','last')")== '2'
+                    print('PASS real RabbitMQ repeated delivery and receipt barrier')
+                finally:
+                    connection.close()
+            assert scalar("SELECT COUNT(*) FROM shop_message WHERE title IN ('orphan','receipt','exhausted','rollback')")== '3'
+            for _ in range(100):
+                if scalar("SELECT COUNT(*) FROM message_outbox WHERE state!='DONE' OR body IS NOT NULL OR next_at IS NOT NULL")== '0': break
+                time.sleep(.1)
+            else: raise AssertionError('outbox was not drained or payload retained')
             counts=sp.check_output(client + ['mall','-NBr','-e',
                 "SELECT (SELECT COUNT(*) FROM knowledge_document),(SELECT COUNT(*) FROM knowledge_chunk),"
                 "(SELECT COUNT(*) FROM knowledge_index),(SELECT COUNT(*) FROM knowledge_vector),(SELECT COUNT(*) FROM ai_chat_source)"],text=True)

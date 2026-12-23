@@ -114,3 +114,7 @@ flowchart LR
 `QualityController → QualityService → QualityMapper`。只读事务内读取同一智能体的发布快照和同一截止时间的任务样本，复用 `ExecutionService` 的逐轮计量逻辑。两个版本各取最新 1000 条导购任务，额外读取一条判断是否截断。按原试算编号汇总清单，排除 `CART_REVIEW`。不向浏览器发送明细、买家信息或快照中的提示词。
 
 `GuideBenchmark` 按固定计划检查工具与步数，调用 `AgentRunner.budgetOf`、`BenefitService.settle` 和 `PricingTools.estimate` 核对金额与预算。离线检查和历史表现分开呈现，详见[指标与限制](quality.md)。
+
+## 异步站内通知（E1）
+
+发货、退款审核和定向发券在业务事务中写入 `message_outbox`。提交后 `DeliveryTask → DeliveryDispatcher` 领取有限租约，走本地通道或 `RabbitPublisher → RabbitInbox`。两条路径都调用 `DeliveryService.consume`，以事件行锁保护站内信写入和任务完成。确认消息可能迟到，所以发布方按租约条件回写，不能覆盖消费结果。详见[状态与恢复机制](delivery.md)。

@@ -29,6 +29,7 @@ def check_config():
     if manual != files:
         raise ValueError('Manual upgrade instructions differ from deploy/migrations.py')
     template = (ROOT / '.env.example').read_text(encoding='utf-8')
+    compose += (ROOT / 'compose.rabbit.yaml').read_text(encoding='utf-8')
     keys = re.findall(r'(?m)^([A-Z_0-9]+)=', template)
     used = set(re.findall(r'\$\{([A-Z_0-9]+)[:}]', compose))
     if len(keys) != len(set(keys)) or set(keys) != used:
@@ -59,7 +60,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--full', action='store_true', help='also build both UIs and run isolated backend tests')
     parser.add_argument('--offline', action='store_true', help='use only locally cached Maven dependencies')
+    parser.add_argument('--rabbit', action='store_true', help='use an isolated RabbitMQ on 127.0.0.1:15683 (requires pika)')
     args = parser.parse_args()
+    if args.rabbit and not args.full:
+        parser.error('--rabbit requires --full')
     if not __debug__:
         sys.exit('Assertions must be enabled')
     check_layers()
@@ -89,7 +93,7 @@ def main():
         for app in ('mall-shop', 'mall-admin'):
             execute(npm, '--prefix', app, 'run', 'build', '--', '--outDir', str(build / app))
         with tempfile.TemporaryDirectory(prefix='mall-test-') as database:
-            run(Path(database), build / 'target' / JAR.name)
+            run(Path(database), build / 'target' / JAR.name, rabbit=args.rabbit)
     print('PASS full verification (temporary builds + isolated services)')
 
 

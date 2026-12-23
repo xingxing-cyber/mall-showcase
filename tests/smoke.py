@@ -40,6 +40,13 @@ def api(path, token='', data=None, method=None, code=0, stream=False):
     return result['data']
 
 
+def wait_delivery(predicate):
+    for _ in range(100):
+        if predicate(): return
+        time.sleep(.1)
+    raise AssertionError('notification delivery timeout')
+
+
 def sheet(path):
     with client.open(Request(base+path,headers={'Authorization':'Bearer '+admin}),timeout=10) as response:
         assert response.headers['Content-Type'].endswith('spreadsheetml.sheet')
@@ -221,6 +228,24 @@ assert not api('user/history',user) and len(api('user/favorites',user))==1
 print('PASS images, profile, favorites and history')
 for endpoint in ('admin/logs','admin/announcements','admin/banners','admin/statistics/period'):
     api(endpoint,user,code=403)
+outbox='admin/deliveries'
+api(outbox,code=401)
+api(outbox,user,code=403)
+api(outbox+'?state=unknown',admin,code=1001)
+wait_delivery(lambda: api(outbox+'?state=DEAD',admin)['page']['total']==1)
+report=api(outbox+'?state=DEAD',admin)
+assert report['rabbit']==(os.environ.get('MALL_DELIVERY_RABBIT')=='true')
+assert not any(k in str(report) for k in ['recipient','private','orderNo','eventId','businessKey'])
+paused=report['page']['records'][0]
+assert paused['attempts']==6 and paused['failure']=='NO_RECEIPT'
+retry=outbox+'/'+str(paused['id'])+'/retry?replays=0'
+api(retry,user,{},code=403)
+with ThreadPoolExecutor(2) as pool:
+    assert sorted(pool.map(lambda _:api(retry,admin,{},code=(0,1001)),range(2)))==[0,1001]
+wait_delivery(lambda: api(outbox+'?state=DONE',admin)['page']['total']==3)
+assert api(outbox,admin)['page']['total']==3
+api(retry,admin,{},code=1001)
+print('PASS notification leases, recovery, paused tasks, concurrent retry and admin-only access')
 api('messages',code=401)
 assert api('messages/unread',user)==0
 notice=api('admin/announcements',admin,dict(title='营业时间',body='欢迎光临'))
@@ -385,6 +410,7 @@ api(f'admin/orders/{no}/ship',admin,shipment,'PUT')
 assert api('admin/orders/shipments?state=0',admin)['total']==0
 assert api(pending,admin)==dict(shipments=0,refunds=0)
 sent=api('admin/orders/shipments?state=1&keyword=TEST-123456',admin)['records'][0]
+wait_delivery(lambda: api('messages/unread',user)==1)
 inbox=api('messages',user)
 assert inbox['total']==1 and inbox['records'][0]['orderNo']==no and shipment['tracking'] in inbox['records'][0]['body']
 api('messages/'+str(inbox['records'][0]['id'])+'/read',other,method='PUT')
@@ -577,6 +603,7 @@ for length in [7,30]:
     today=period['trend'][-1]
     assert today['revenue']==20 and today['refunds']==3 and today['buyers']==3, today
     assert today['refunded']==6*before['price']
+wait_delivery(lambda: api('messages/unread',user)==8)
 msgs=api('messages?unreadOnly=true',user)
 assert len([m for m in msgs['records'] if m['kind']=='refund'])==6 and msgs['total']==8
 assert api('messages/unread',other)==0
@@ -606,6 +633,7 @@ grant=f'admin/coupons/{percent}/grant/{buyer["id"]}'
 api(grant,user,{},code=403)
 api(grant,admin,{})
 api(grant,admin,{},code=1001)
+wait_delivery(lambda: api('messages',user)['records'][0]['kind']=='coupon')
 assert api('messages',user)['records'][0]['kind']=='coupon' and api('messages',other)['total']==0
 assert len([m for m in api('messages',user)['records'] if m['kind']=='coupon'])==1
 assert api('admin/logs',admin)['records'][0]['action']=='定向发券'

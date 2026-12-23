@@ -1,0 +1,27 @@
+# Optional overlay: docker compose -f compose.yaml -f compose.rabbit.yaml up -d --build
+services:
+  rabbitmq:
+    image: rabbitmq:4.2.9
+    hostname: mall-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: mall_notify
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: mall
+    volumes:
+      - mall-rabbit:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 25s
+  api:
+    environment:
+      MALL_DELIVERY_RABBIT: "true"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_VIRTUAL_HOST: mall
+      SPRING_RABBITMQ_USERNAME: mall_notify
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+volumes:
+  mall-rabbit:

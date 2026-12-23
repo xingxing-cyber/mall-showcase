@@ -113,7 +113,7 @@ public class AdminOrderService {
                 .set(Order::getShipTime, LocalDateTime.now()));
 
         mapper.ship(orderNo, carrier.strip(), tracking.strip());
-        messages.send(order.getUserId(),orderNo,"shipment","订单已发货",carrier.strip()+" · 运单号："+tracking.strip());
+        messages.send(orderNo,order.getUserId(),orderNo,"shipment","订单已发货",carrier.strip()+" · 运单号："+tracking.strip());
         logs.record("物流","确认发货","订单 "+orderNo);
         log.info("订单已发货 orderNo={}", orderNo);
     }

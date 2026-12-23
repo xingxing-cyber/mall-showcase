@@ -25,6 +25,7 @@ services:
       - ./mall/src/main/resources/db/phase4c3.sql:/docker-entrypoint-initdb.d/13-phase4c3.sql:ro
       - ./mall/src/main/resources/db/phase4c4.sql:/docker-entrypoint-initdb.d/14-phase4c4.sql:ro
       - ./mall/src/main/resources/db/phase4c5.sql:/docker-entrypoint-initdb.d/15-phase4c5.sql:ro
+      - ./mall/src/main/resources/db/phase5e1.sql:/docker-entrypoint-initdb.d/16-phase5e1.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -h127.0.0.1 -umall_app mall -e 'SELECT 1 FROM category LIMIT 1'"]
       interval: 5s

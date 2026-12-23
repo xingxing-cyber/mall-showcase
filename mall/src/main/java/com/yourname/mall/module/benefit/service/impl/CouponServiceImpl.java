@@ -65,7 +65,7 @@ public class CouponServiceImpl implements CouponService {
         check(!mapper.lockBuyer(user).isEmpty(),"买家不存在或已禁用");
         grant(id,user);
         String title = mapper.title(id);
-        messages.send(user,null,"coupon","收到一张优惠券","「"+title+"」已放入你的券包，请在有效期内使用。");
+        messages.send(id+":"+user,user,null,"coupon","收到一张优惠券","「"+title+"」已放入你的券包，请在有效期内使用。");
         logs.record("优惠券","定向发券","活动 #"+id+" · 买家 #"+user);
     }
 

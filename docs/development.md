@@ -60,3 +60,7 @@ python tests/run.py
 ```
 
 `tests/run.py` 在 Windows 下使用 Python 3 标准库，知识库回归测试使用项目根目录的 `商城客服知识库.md` 作为样例。请先打包后端，确保 `java`、`mysqld`、`mysql`、`mysqladmin`、`redis-server` 均在 PATH。测试只监听本机 `33481`、`15393`、`18392`、`18493`，若端口已占用会中止。每次在临时目录初始化独立 MySQL，核验数据目录后再导入种子表；Redis、应用和模拟模型独立运行，测试完成即退出。不使用现有商城库、真实 API Key 或外部 AI 服务。不要单独运行 `tests/smoke.py`。
+
+## 可选 RabbitMQ 回归
+
+默认完整回归不需要队列。`--full --rabbit` 使用单独的本机 RabbitMQ、临时数据库和专属队列，额外验证发布故障后重启恢复、同一事件重复消费，见[测试前置条件](delivery.md)。两种完整回归不能并行运行。

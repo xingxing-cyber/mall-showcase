@@ -79,7 +79,7 @@ public class AfterSaleService {
         check(orders.transitStatus(order.getId(),order.getStatus(),target.getCode())==1,"订单已变更");
         mapper.decide(approve ? 1 : 2, reply, admin, requestId);
         String result = approve ? "已完成模拟退款 ¥"+order.getPayAmount() : "申请未通过，订单已恢复原状态";
-        messages.send(order.getUserId(),no,"refund",approve?"退款申请已通过":"退款申请未通过",
+        messages.send(Long.toString(requestId),order.getUserId(),no,"refund",approve?"退款申请已通过":"退款申请未通过",
                 result+(reply==null || reply.isBlank()?"":"。商家回复："+reply.strip()));
         logs.record("售后",approve?"同意退款":"拒绝退款","订单 "+no+" · 申请 #"+requestId);
     }
