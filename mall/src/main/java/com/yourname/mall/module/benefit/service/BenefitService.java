@@ -118,6 +118,13 @@ public class BenefitService {
     }
 
     @Transactional(propagation=Propagation.MANDATORY)
+    public BigDecimal flashSnapshot(long user,String no,BigDecimal price) {
+        // 秒杀不叠加优惠，但收货赠分、退款冲回仍按实付处理。
+        mapper.saveSnapshot(no,user,tier(account(user,true).growth()).name(),BigDecimal.ZERO,null,null,BigDecimal.ZERO,0);
+        return price;
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
     public void earn(Order order) {
         long earned = order.getPayAmount().longValue();
         if (earned>0 && mapper.earn(earned, order.getOrderNo())==1) {

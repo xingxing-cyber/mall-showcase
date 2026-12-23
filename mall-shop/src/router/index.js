@@ -16,6 +16,7 @@ const routes = [
         name: 'product-detail',
         component: () => import('@/views/ProductDetailView.vue')
       },
+      { path: 'flash-sales', name: 'flash-sales', component: () => import('@/views/FlashSalesView.vue') },
       { path: 'coupons', name: 'coupons', component: () => import('@/views/CouponsView.vue'), meta:{ requiresAuth:true } },
       { path: 'benefits', name: 'benefits', component: () => import('@/views/BenefitsView.vue'), meta:{ requiresAuth:true } },
       {

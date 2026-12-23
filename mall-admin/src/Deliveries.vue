@@ -2,7 +2,7 @@
   <section class="panel records">
     <header>
       <div><h2>通知投递 <small v-if="report">{{ report.rabbit?'RabbitMQ':'本地任务' }}</small></h2>
-        <p>发货、退款审核与定向发券后的站内通知。送达表示已写入消息中心，不代表买家已读。</p></div>
+        <p>秒杀成单、发货、退款审核与定向发券后的站内通知。送达表示已写入消息中心，不代表买家已读。</p></div>
       <el-button :icon="Refresh" :loading="loading" @click="load(page)">刷新</el-button>
     </header>
     <div class="filters" v-if="report">
@@ -35,7 +35,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import { api,confirm } from './api'
 const url='/admin/deliveries'
 const report=ref(null),loading=ref(true),busy=ref(false),page=ref(1),state=ref('')
-const kinds={shipment:'订单发货',refund:'退款审核',coupon:'定向发券'}
+const kinds={flash:'秒杀成单',shipment:'订单发货',refund:'退款审核',coupon:'定向发券'}
 const labels={'':'全部',READY:'待发送',SENDING:'发送中',SENT:'待消费',RETRY:'等待重试',DEAD:'已暂停',DONE:'已送达'}
 const tone={SENT:'moving',SENDING:'moving',RETRY:'pending',DEAD:'alert',DONE:'good'}
 const failures={PUBLISH_ERROR:'消息服务不可用',DELIVERY_ERROR:'站内信写入异常',UNROUTABLE:'目标队列不存在',NACK:'消息未被接收',CONFIRM_TIMEOUT:'发送确认超时',NO_RECEIPT:'未收到消费结果'}

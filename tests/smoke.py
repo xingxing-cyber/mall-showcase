@@ -92,6 +92,7 @@ ops=api('auth/login',data=credentials)['token']
 assert api('user/info',ops)['role']=='OPS'
 api('admin/statistics',ops)
 api('admin/products',ops)
+api('admin/flash-sales',ops)
 api('admin/staff',ops,code=403)
 api('admin/ai-settings',ops,code=403)
 api('admin/agents',ops,code=403)
@@ -105,6 +106,7 @@ api(f'admin/staff/{staff}',admin,dict(role='SUPPORT',status=0),'PUT')
 api('user/info',ops,code=401)
 support=api('auth/login',data=credentials)['token']
 api('admin/reviews',support)
+api('admin/flash-sales',support,code=403)
 api('admin/orders/refunds',support)
 assert set(api('admin/orders/pending-counts',support))=={'refunds'}
 api('admin/inventory',support,code=403)
@@ -1534,3 +1536,112 @@ def hybrid_search():
 
 
 hybrid_search()
+
+
+def flash_sales():
+    from threading import Barrier
+    manage='admin/flash-sales'
+    api(manage,other,code=403)
+    api('flash-sales/1/join',data={},code=401)
+    api('flash-sales/1/result',code=401)
+    category=api('admin/categories',admin,dict(name='限时精选',sort=2,parentId=0))
+    pid=api('admin/products',admin,dict(categoryId=category,name='抢购样品',status=1,
+            skus=[dict(skuName='标准',stock=12,price=59),dict(skuName='共享',stock=1,price=49)]))
+    specs=lambda: api(f'admin/products/{pid}',admin)['skus']
+    first,second=specs()
+    plan=dict(skuId=first['id'],price=12.34,quota=8,minutes=30)
+    for bad in (dict(price=59),dict(quota=13),dict(quota=0),dict(minutes=0)):
+        api(manage,admin,dict(plan,**bad),code=1001)
+    def buyer(i):
+        token=login('flashbuyer'+str(i))
+        return token,api('addresses',token,addr)
+    with ThreadPoolExecutor(6) as pool:
+        buyers=list(pool.map(buyer,range(32)))
+    def join(sale,i,code=0,**extra):
+        token,address=buyers[i]
+        return api(f'flash-sales/{sale}/join',token,dict(dict(addressId=address,expectedPrice=12.34),**extra),code=code)
+    def result(sale,i):
+        return api(f'flash-sales/{sale}/result',buyers[i][0])
+    def card(sale):
+        return next(c for c in api(manage,admin)['page']['records'] if c['id']==sale)
+    def wait(sale,i,state='ORDERED',seconds=8):
+        deadline=time.monotonic()+seconds
+        while time.monotonic()<deadline:
+            row=result(sale,i)
+            if row['state']==state: return row
+            time.sleep(.1)
+        raise AssertionError((sale,i,row,card(sale)))
+    later=api(manage,admin,dict(plan,startsAt=int(time.time()*1000)+600000))
+    join(later,0,1001)
+    api(f'{manage}/{later}/stop',admin,method='PUT')
+    assert not api('flash-sales')['page']['records']
+    api('admin/store',admin,dict(api('store'),freight=7,timeoutSeconds=15),'PUT')
+    sale=api(manage,admin,plan)
+    assert card(sale)['remaining']==8 and card(sale)['available']==1 and card(sale)['startsAt']<=time.time()*1000<card(sale)['endsAt']
+    join(sale,0,1003,addressId=buyers[1][1])
+    join(sale,0,1001,expectedPrice=.01)
+    gate=Barrier(len(buyers))
+    def grab(i):
+        gate.wait(timeout=10)
+        return join(sale,i,price=.01,quantity=40,userId=1)['state']
+    with ThreadPoolExecutor(len(buyers)) as pool:
+        states=list(pool.map(grab,range(len(buyers))))
+    assert states.count('QUEUED')==8 and states.count('FULL')==24,states
+    winners=[i for i,state in enumerate(states) if state=='QUEUED']
+    loser=states.index('FULL')
+    # 模拟仅本场的 Redis 缓存丢失，不改其它键。只访问测试启动器的隔离端口。
+    import socket
+    def cache(command):
+        assert os.environ['REDIS_PORT']=='15393' and os.environ['REDIS_HOST']=='127.0.0.1'
+        with socket.create_connection(('127.0.0.1',15393),timeout=2) as conn:
+            conn.sendall((command+'\r\n').encode('ascii'))
+            with conn.makefile('rb') as response:
+                value=response.readline().strip()
+                return response.readline().strip() if value.startswith(b'$') and value!=b'$-1' else value
+    assert cache(f'HGET mall:flash:{sale} left')==b'0'
+    assert cache(f'DEL mall:flash:{sale}')==b':1'
+    assert join(sale,loser)['state']=='FULL' and cache(f'HGET mall:flash:{sale} left')==b'0'
+    print('PASS flash: Redis cache loss rebuilt from committed quota without reopening sold-out sale')
+    numbers={i:wait(sale,i)['orderNo'] for i in winners}
+    assert len(set(numbers.values()))==8 and specs()[0]['stock']==4
+    assert card(sale)['remaining']==card(sale)['queued']==0
+    assert result(sale,loser)['state']=='NONE' and not api('flash-sales')['page']['records'][0].get('orderNo')
+    a,b=winners[:2]
+    token=buyers[a][0]
+    assert api('flash-sales',token)['page']['records'][0]['orderNo']==numbers[a]
+    order=api('orders/'+numbers[a],token)
+    assert order['payAmount']==12.34 and order['freight']==0 and order['items'][0]['price']==12.34 and order['items'][0]['quantity']==1
+    print('PASS flash: 32 buyers / 8 slots -> 8 unique orders, 24 full, stock 12 -> 4; private results and frozen price')
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(lambda _:api('orders/'+numbers[a]+'/cancel',token,method='PUT',code=(0,5003)),range(2)))==[0,5003]
+    assert join(sale,a)['state']=='RELEASED' and specs()[0]['stock']==5 and card(sale)['remaining']==1
+    with ThreadPoolExecutor(12) as pool:
+        repeated=list(pool.map(lambda _:join(sale,loser)['state'],range(12)))
+    assert repeated.count('QUEUED')==1,repeated
+    wait(sale,loser)
+    assert len(api('orders',buyers[loser][0]))==1 and specs()[0]['stock']==4
+    no=numbers[b]
+    token=buyers[b][0]
+    api('pay/callback',data=api('pay/create',token,dict(orderNo=no)))
+    api('orders/'+no+'/refund',token,dict(reason='退回秒杀商品'))
+    rid=api('orders/'+no,token)['fulfillment']['refunds'][0]['id']
+    api(f'admin/orders/{no}/refund/{rid}',admin,dict(approve=True),'PUT')
+    assert result(sale,b)['state']=='RELEASED' and card(sale)['remaining']==1 and specs()[0]['stock']==5
+    api(f'{manage}/{sale}/stop',admin,method='PUT')
+    join(sale,states.index('FULL',loser+1),1001)
+    print('PASS flash: concurrent cancel, 12 duplicate clicks, reuse by another buyer, payment, refund and stop')
+    shared=api(manage,admin,dict(plan,skuId=second['id'],quota=1))
+    normal=api('orders',token,dict(skuId=second['id'],quantity=1,addressId=buyers[b][1],idempotentToken='shared'))
+    assert join(shared,a)['state']=='QUEUED'
+    assert wait(shared,a,'FAILED')['failure'] and card(shared)['remaining']==1 and specs()[1]['stock']==0
+    api('orders/'+normal['orderNo']+'/cancel',token,method='PUT')
+    assert join(shared,a)['state']=='QUEUED'
+    wait(shared,a)
+    assert specs()[1]['stock']==0
+    wait(shared,a,'RELEASED',23)
+    for i in winners+[loser]: wait(sale,i,'RELEASED')
+    assert card(shared)['remaining']==1 and card(sale)['remaining']==8 and [s['stock'] for s in specs()]==[12,1]
+    print('PASS flash: normal checkout won shared inventory, failed reservation compensated, retry and timeout restored both counters')
+
+
+flash_sales()

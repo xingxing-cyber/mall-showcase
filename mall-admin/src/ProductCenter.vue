@@ -5,6 +5,7 @@
   </nav>
   <Inventory v-if="tab==='inventory'" :key="route.fullPath" />
   <Reviews v-else-if="tab==='reviews'" />
+  <FlashSales v-else-if="tab==='flash'" />
   <Products v-else />
 </template>
 <script setup>
@@ -14,9 +15,10 @@ import { useAuth } from './api'
 import Products from './Products.vue'
 import Inventory from './Inventory.vue'
 import Reviews from './Reviews.vue'
+import FlashSales from './FlashSales.vue'
 const route = useRoute()
 const role = useAuth().role
-const tabs = role==='SUPPORT'? {reviews:'评价管理'} : role==='WAREHOUSE'? {inventory:'库存预警'} : {list:'商品列表',inventory:'库存预警',reviews:'评价管理'}
+const tabs = role==='SUPPORT'? {reviews:'评价管理'} : role==='WAREHOUSE'? {inventory:'库存预警'} : {list:'商品列表',inventory:'库存预警',reviews:'评价管理',flash:'限时秒杀'}
 const tab = computed(() => Object.keys(tabs).includes(route.query.tab) ? route.query.tab : Object.keys(tabs)[0])
 </script>
 <style scoped>

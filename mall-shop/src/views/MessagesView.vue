@@ -36,7 +36,7 @@ import { Ticket, Bell, Van, RefreshLeft } from '@element-plus/icons-vue'
 import { useInbox } from '@/stores/inbox'
 import request from '@/utils/request'
 const inbox = useInbox(), router = useRouter()
-const icons = {coupon:Ticket,notice:Bell,shipment:Van,refund:RefreshLeft}
+const icons = {flash:Ticket,coupon:Ticket,notice:Bell,shipment:Van,refund:RefreshLeft}
 const tab = ref('all'), page = ref(1), records = ref([]), total = ref(0)
 const loading = ref(true), busy = ref(false), failed = ref(false)
 let latest = 0

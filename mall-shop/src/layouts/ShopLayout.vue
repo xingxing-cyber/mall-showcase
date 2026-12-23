@@ -6,8 +6,10 @@
         <nav class="pages" aria-label="主导航">
           <router-link to="/">首页</router-link>
           <router-link to="/products">全部商品</router-link>
+          <router-link to="/flash-sales">限时秒杀</router-link>
           <router-link to="/coupons">领券中心</router-link>
         </nav>
+        <router-link class="mobile-flash" to="/flash-sales">限时秒杀</router-link>
         <form role="search" class="search" @submit.prevent="doSearch">
           <button type="submit" aria-label="搜索"><el-icon :size="20"><Search /></el-icon></button>
           <input v-model="keyword" type="search" placeholder="搜索你感兴趣的商品" aria-label="搜索商品" />
@@ -125,18 +127,21 @@ nav a, .account { gap: 6px; }
 footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 footer .frame { gap: 24px; min-height: 78px; padding-right: 130px; }
 footer span { margin-right: auto; }
-@media (max-width: 1100px) {
+.mobile-flash { display:none; color:var(--accent); font-weight:600; font-size:14px; white-space:nowrap; }
+@media (max-width: 1180px) {
   footer .frame { padding-right: 0; }
   .actions a > span, .search .enter { display: none; }
   .header-inner { gap: 22px; }
 }
-@media (max-width: 800px) {
+@media (max-width: 960px) {
+  .mobile-flash { display:inline-flex }
   .pages { display: none; }
   .header-inner { height: 68px; }
 }
 @media (max-width: 650px) {
   .header-inner { flex-wrap: wrap; height: auto; padding: 12px 0; gap: 12px; justify-content: space-between; }
-  .search { order: 3; height: 36px; flex-basis: 100%; max-width: none; }
+  .mobile-flash { order:4 }
+  .search { order: 3; height: 36px; flex-basis: calc(100% - 84px); max-width: none; }
   .actions { gap: 15px; }
   .login, .account { padding: 7px 12px; font-size: 13px; }
   .account b { max-width: 48px; }

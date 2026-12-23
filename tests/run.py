@@ -367,6 +367,11 @@ def run(tmp, jar=JAR, rabbit=False):
                 if scalar("SELECT COUNT(*) FROM message_outbox WHERE state!='DONE' OR body IS NOT NULL OR next_at IS NOT NULL")== '0': break
                 time.sleep(.1)
             else: raise AssertionError('outbox was not drained or payload retained')
+            assert scalar('SELECT SUM(held) FROM flash_sale')=='0'
+            assert scalar("SELECT COUNT(*) FROM flash_request WHERE state='RELEASED' AND receiver_info IS NULL AND next_at IS NULL")== '10'
+            assert scalar("SELECT COUNT(DISTINCT order_no) FROM shop_message WHERE kind='flash'")== '10'
+            assert scalar("SELECT COUNT(*) FROM shop_message WHERE kind='flash'")== '10'
+            print('PASS flash: SQL quota balance, command snapshot cleanup and one notification per order')
             counts=sp.check_output(client + ['mall','-NBr','-e',
                 "SELECT (SELECT COUNT(*) FROM knowledge_document),(SELECT COUNT(*) FROM knowledge_chunk),"
                 "(SELECT COUNT(*) FROM knowledge_index),(SELECT COUNT(*) FROM knowledge_vector),(SELECT COUNT(*) FROM ai_chat_source)"],text=True)

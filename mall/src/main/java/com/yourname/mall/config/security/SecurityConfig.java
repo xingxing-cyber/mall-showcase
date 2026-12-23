@@ -64,12 +64,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/media/*").permitAll()
                         .requestMatchers(PUBLIC_URLS).permitAll()
-                        .requestMatchers(HttpMethod.GET,"/api/store").permitAll()
+                        .requestMatchers(HttpMethod.GET,"/api/store","/api/flash-sales").permitAll()
                         // 所有未列出的后台操作（包括分配角色、改配置、看日志）均仅限超级管理员。
                         .requestMatchers("/api/admin/inventory").hasAnyRole("ADMIN","OPS","WAREHOUSE")
                         .requestMatchers("/api/admin/reviews/**").hasAnyRole("ADMIN","OPS","SUPPORT")
                         .requestMatchers("/api/admin/products/**","/api/admin/categories/**","/api/admin/statistics/**",
-                                "/api/admin/coupons/**","/api/admin/banners/**","/api/admin/announcements/**",
+                                "/api/admin/flash-sales/**","/api/admin/coupons/**","/api/admin/banners/**","/api/admin/announcements/**",
                                 "/api/admin/users/**","/api/admin/benefits/**").hasAnyRole("ADMIN","OPS")
                         .requestMatchers(HttpMethod.GET,"/api/admin/orders/pending-counts","/api/admin/orders/*/items",
                                 "/api/admin/orders/*/fulfillment").hasAnyRole("ADMIN","WAREHOUSE","SUPPORT")

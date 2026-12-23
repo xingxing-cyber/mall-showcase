@@ -2,7 +2,7 @@
   <section class="page-container">
     <header><h1 class="page-title">领券中心</h1><router-link to="/benefits">会员与积分 →</router-link></header>
     <nav aria-label="优惠券分类"><button v-for="item in tabs" :key="item.label" :aria-pressed="mine===item.mine" @click="switchTab(item.mine)">{{ item.label }}</button></nav>
-    <p>全场通用 · 每个活动限领一次，每单可用一张。先享会员价，再用券，最后抵积分。</p>
+    <p>普通订单通用，秒杀除外 · 每个活动限领一次，每单可用一张。先享会员价，再用券，最后抵积分。</p>
     <div v-loading="loading" class="grid">
       <article v-for="c in result.records" :key="c.id" :class="{inactive:c.usageState==='已过期' || c.orderNo}">
         <div class="value"><b>{{ c.kind==='fixed' ? `¥${c.discount}` : `${c.discount/10} 折` }}</b><span>{{ c.threshold ? `满 ¥${c.threshold} 可用` : '无门槛' }}</span></div>

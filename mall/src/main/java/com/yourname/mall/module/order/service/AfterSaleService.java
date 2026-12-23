@@ -4,6 +4,7 @@ import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.admin.service.OperationLog;
 import com.yourname.mall.module.benefit.service.BenefitService;
+import com.yourname.mall.module.flash.service.FlashQuota;
 import com.yourname.mall.module.message.service.OrderMessages;
 import com.yourname.mall.module.order.entity.Order;
 import com.yourname.mall.module.order.enums.OrderStatus;
@@ -21,6 +22,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class AfterSaleService {
+    private final FlashQuota flashQuota;
     private final BenefitService benefits;
     private final AfterSaleMapper mapper;
     private final OperationLog logs;
@@ -72,6 +74,7 @@ public class AfterSaleService {
         if (approve) {
             check(before==OrderStatus.PENDING_SHIP || returned,"发货后须先确认退货已入库");
             reversePayment(order);
+            flashQuota.releaseOrder(no);
             benefits.reverse(order);
         } else {
             check(reply!=null && !reply.isBlank(),"请填写拒绝原因");

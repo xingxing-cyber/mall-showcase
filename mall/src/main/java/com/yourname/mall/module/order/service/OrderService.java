@@ -4,6 +4,7 @@ import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.admin.service.StoreSettings;
 import com.yourname.mall.module.benefit.service.BenefitService;
+import com.yourname.mall.module.flash.service.FlashQuota;
 import com.yourname.mall.module.cart.entity.Cart;
 import com.yourname.mall.module.cart.mapper.CartMapper;
 import com.yourname.mall.module.order.dto.OrderCreateDTO;
@@ -28,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -46,6 +48,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
+    private final FlashQuota flashQuota;
     private final BenefitService benefits;
 
     private final OrderMapper orderMapper;
@@ -79,11 +82,16 @@ public class OrderService {
             throw BusinessException.of(ResultCode.REPEAT_SUBMIT, "请勿重复提交");
         }
 
-        // ---------- 2. 收货地址（快照化） ----------
-        if (dto.getAddressId() == null) {
+        String receiver = receiverSnapshot(userId,dto.getAddressId());
+        return persist(userId,receiver,basket(userId,dto,true),dto,null);
+    }
+
+    /** 受理时冻结本人地址，排队期间编辑地址簿不会改变订单。 */
+    public String receiverSnapshot(Long userId, Long addressId) {
+        if (addressId == null) {
             throw BusinessException.of(ResultCode.PARAM_ERROR, "请选择收货地址");
         }
-        UserAddress address = addressMapper.selectById(dto.getAddressId());
+        UserAddress address = addressMapper.selectById(addressId);
         if (address == null) {
             throw BusinessException.of(ResultCode.ADDRESS_NOT_FOUND, "收货地址不存在");
         }
@@ -91,14 +99,32 @@ public class OrderService {
             throw BusinessException.of(ResultCode.FORBIDDEN, "无权使用该地址");
         }
 
-        Basket basket = basket(userId,dto,true);
+        return buildReceiverJson(address);
+    }
+
+    /** 只能由持有请求行锁的后台任务调用。活动价不作为普通下单 DTO 的字段。 */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public Order createFlash(long userId,String receiver,long saleId,long skuId,BigDecimal listPrice,BigDecimal price) {
+        var source = basket(List.of(new Line(skuId,1)),true,true);
+        if (source.total.compareTo(listPrice)!=0)
+            throw BusinessException.of(ResultCode.PARAM_ERROR,"规格价格已变更");
+        var item = source.items.get(0);
+        item.setPrice(price);
+        item.setTotalPrice(price);
+        var dto = new OrderCreateDTO();
+        dto.setRemark("限时秒杀 #"+saleId+" · 包邮");
+        return persist(userId,receiver,new Basket(source.items,price,source.skus),dto,listPrice);
+    }
+
+    private Order persist(long userId,String receiver,Basket basket,OrderCreateDTO dto,BigDecimal flashListPrice) {
         List<OrderItem> items = basket.items;
         BigDecimal totalAmount = basket.total;
         String no = IdUtil.getSnowflakeNextIdStr();
         // 取消、退款也先处理库存，再锁权益账户，避免交叉持锁。
         // ---------- 3. ★ 扣库存 + 写占用流水 ----------
         for (OrderItem item : items.stream().sorted(java.util.Comparator.comparing(OrderItem::getSkuId)).toList()) {
-            int affected = skuMapper.deductStock(item.getSkuId(), item.getQuantity(), item.getPrice());
+            int affected = skuMapper.deductStock(item.getSkuId(), item.getQuantity(),
+                    flashListPrice==null ? item.getPrice() : flashListPrice);
             if (affected == 0) {
                 // ★ 抛异常 → 整个事务回滚，之前扣的库存也一起撤销
                 throw BusinessException.of(ResultCode.STOCK_NOT_ENOUGH,
@@ -114,8 +140,9 @@ public class OrderService {
         }
 
         var settings = store.current();
-        BigDecimal freight = settings.freight();
-        BigDecimal payAmount = benefits.reserve(userId,no,totalAmount,dto,freight);
+        BigDecimal freight = flashListPrice==null ? settings.freight() : BigDecimal.ZERO;
+        BigDecimal payAmount = flashListPrice==null ? benefits.reserve(userId,no,totalAmount,dto,freight)
+                : benefits.flashSnapshot(userId,no,totalAmount);
 
         // ---------- 4. 建订单 ----------
         Order order = new Order();
@@ -125,7 +152,7 @@ public class OrderService {
         order.setFreight(freight);
         order.setPayAmount(payAmount);
         order.setStatus(OrderStatus.PENDING_PAY.getCode());
-        order.setReceiverInfo(buildReceiverJson(address));
+        order.setReceiverInfo(receiver);
         order.setRemark(dto.getRemark());
         order.setCreateTime(LocalDateTime.now().withNano(0));
         order.setExpireTime(order.getCreateTime().plusSeconds(settings.timeoutSeconds()));
@@ -370,6 +397,7 @@ public class OrderService {
                 .set(Order::getCloseTime, LocalDateTime.now()));
 
         releaseStock(orderNo);
+        flashQuota.releaseOrder(orderNo);
         benefits.reverse(order);
 
         try {

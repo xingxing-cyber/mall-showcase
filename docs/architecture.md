@@ -11,11 +11,12 @@ flowchart LR
   web -->|HTTP / SSE| api[Spring Boot 单体 API]
   api --> db[(MySQL)]
   api --> redis[(Redis)]
+  api -.可选站内通知.-> mq[(RabbitMQ)]
   api -.商品工具与问答.-> chat[可选聊天模型]
   api -.文档片段和检索问题.-> embed[可选向量模型]
 ```
 
-本地开发和 Windows 演示用两套 Vite 代理；Compose 将两个前端静态包交给 Nginx，`/api/` 转到 `api:8080`。`proxy_buffering off` 使流式文本不必等整个响应结束。Java 服务使用同一业务数据库，没有独立向量数据库、消息队列或 Python 推理服务。Python 负责演示编排与测试，不在用户请求链路中。
+本地开发和 Windows 演示用两套 Vite 代理；Compose 将两个前端静态包交给 Nginx，`/api/` 转到 `api:8080`。`proxy_buffering off` 使流式文本不必等整个响应结束。Java 服务使用同一业务数据库，没有独立向量数据库或 Python 推理服务。站内通知可选接入 RabbitMQ。Python 负责演示编排与测试，不在用户请求链路中。
 
 | 数据 | 处理位置 | 边界 |
 | --- | --- | --- |
@@ -117,4 +118,8 @@ flowchart LR
 
 ## 异步站内通知（E1）
 
-发货、退款审核和定向发券在业务事务中写入 `message_outbox`。提交后 `DeliveryTask → DeliveryDispatcher` 领取有限租约，走本地通道或 `RabbitPublisher → RabbitInbox`。两条路径都调用 `DeliveryService.consume`，以事件行锁保护站内信写入和任务完成。确认消息可能迟到，所以发布方按租约条件回写，不能覆盖消费结果。详见[状态与恢复机制](delivery.md)。
+秒杀成单、发货、退款审核和定向发券在业务事务中写入 `message_outbox`。提交后 `DeliveryTask → DeliveryDispatcher` 领取有限租约，走本地通道或 `RabbitPublisher → RabbitInbox`。两条路径都调用 `DeliveryService.consume`，以事件行锁保护站内信写入和任务完成。确认消息可能迟到，所以发布方按租约条件回写，不能覆盖消费结果。详见[状态与恢复机制](delivery.md)。
+
+## 限时秒杀（E2）
+
+`FlashController → FlashService → FlashGate / FlashMapper` 负责报名，Redis Lua 对活动名额做短期原子预扣，数据库条件更新与唯一键负责最终受理。`FlashTask → FlashWorker → OrderService` 异步成单，复用普通订单的库存流水、支付、超时与售后。报名和成单是两个事务，中间由 MySQL 请求表衔接；RabbitMQ 可选，仅负责成单后的站内通知。详见[场景、状态与故障恢复](flash-sales.md)。
