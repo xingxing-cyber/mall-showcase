@@ -26,7 +26,7 @@
     <el-pagination v-if="data.total" background :current-page="page" :page-size="15" :total="data.total" :pager-count="5" layout="total,prev,pager,next" @current-change="load" />
   </section>
   <el-dialog v-model="matrix" title="角色权限" width="min(540px,94vw)">
-    <div class="role-info" v-for="role in roles" :key="role.name"><b>{{ role.name }}</b><p>{{ role.description }}</p></div>
+    <div class="role-info" v-for="role in staffRoles" :key="role.name"><b>{{ role.name }}</b><p>{{ role.description }}</p></div>
     <small>所有岗位都可管理自己的资料和密码。超级管理员为保留账号，不能禁用或改派。</small>
   </el-dialog>
   <el-dialog v-model="show" :title="form.id?'角色与状态':'新增管理员'" @closed="form.password=''" :close-on-click-modal="false" width="min(480px,94vw)">
@@ -53,7 +53,8 @@ import { ElMessage } from 'element-plus'
 import { api, confirm } from './api'
 import { roles } from './roles'
 import { usePage } from './usePage'
-const assignable = Object.keys(roles).filter(code=>code!=='ADMIN')
+const staffRoles = Object.fromEntries(Object.entries(roles).filter(([code])=>code!=='DEMO'))
+const assignable = Object.keys(staffRoles).filter(code=>code!=='ADMIN')
 const keyword = ref(''), matrix = ref(false), show = ref(false), saving = ref(false), form = ref({})
 const { data, loading, failed, page, load, search } = usePage('/admin/staff',()=>({keyword:keyword.value}))
 function edit(row) {

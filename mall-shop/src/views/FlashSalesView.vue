@@ -2,7 +2,8 @@
   <section class="page-container sales">
     <header>
       <div><h1><el-icon><Lightning /></el-icon>限时秒杀</h1>
-        <p>每人每场限一单，包邮，不叠加其他优惠。取消或退款后不能再抢同一场。</p></div>
+        <p v-if="demo">演示模式仅供浏览活动，不参与抢购。</p>
+        <p v-else>每人每场限一单，包邮，不叠加其他优惠。取消或退款后不能再抢同一场。</p></div>
       <el-button round :icon="Refresh" :loading="loading" @click="load(page)">刷新</el-button>
     </header>
     <el-skeleton v-if="loading && !board" :rows="5" animated />
@@ -25,7 +26,7 @@
             <template v-else-if="s.state==='QUEUED'"><p>已受理，正在生成订单</p><el-button round :loading="!paused" @click="load(page)">{{ paused?'查询结果':'排队中' }}</el-button></template>
             <template v-else>
               <time v-if="!s.stopped && now<s.endsAt" aria-live="off">距{{ now<s.startsAt?'开始':'结束' }} {{ countdown((now<s.startsAt?s.startsAt:s.endsAt)-now) }}</time>
-              <el-button type="primary" round :disabled="!active(s) || submitting" @click="choose(s)">{{ active(s)?(s.state==='FAILED'?'重新抢购':'立即抢购'):saleStatus(s,now) }}</el-button>
+              <el-button v-if="!demo" type="primary" round :disabled="!active(s) || submitting" @click="choose(s)">{{ active(s)?(s.state==='FAILED'?'重新抢购':'立即抢购'):saleStatus(s,now) }}</el-button>
             </template>
           </div>
           <p v-if="s.failure" class="failure">上次未成单：{{ s.failure }}，未扣款。</p>
@@ -51,6 +52,7 @@
   </section>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Lightning, Refresh, Picture } from '@element-plus/icons-vue'

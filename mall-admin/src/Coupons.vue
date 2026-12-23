@@ -1,6 +1,6 @@
 <template>
   <section class="panel">
-    <div class="tools"><el-button type="primary" @click="openCreate">＋ 新建优惠券</el-button><small>每人每个活动限领一张，暂停发放不影响已领券。使用数含待付款订单。</small></div>
+    <div class="tools"><el-button v-if="!$demo" type="primary" @click="openCreate">＋ 新建优惠券</el-button><small>每人每个活动限领一张，暂停发放不影响已领券。使用数含待付款订单。</small></div>
     <el-table v-loading="loading" :data="result.records" empty-text="还没有优惠券，点击上方按钮创建活动">
       <el-table-column label="活动 / 优惠" min-width="200">
         <template #default="{row}"><b>{{ row.title }}</b><small>{{ row.threshold ? `满 ${money(row.threshold)}` : '无门槛' }} · {{ row.kind==='fixed' ? `减 ${money(row.discount)}` : `${row.discount/10} 折` }}</small></template>
@@ -8,7 +8,7 @@
       <el-table-column label="有效期" min-width="182"><template #default="{row}">{{ time(row.starts) }}<small>至 {{ time(row.ends) }}</small></template></el-table-column>
       <el-table-column label="已领 / 总量" min-width="136"><template #default="{row}">{{ row.claimed }} / {{ row.quota }}<small>已使用 {{ row.used }} 张</small></template></el-table-column>
       <el-table-column label="状态" width="104"><template #default="{row}"><el-tag :type="row.state==='发放中' ? 'success' : 'info'">{{ row.state }}</el-tag></template></el-table-column>
-      <el-table-column label="操作" width="150" fixed="right"><template #default="{row}">
+      <el-table-column v-if="!$demo" label="操作" width="150" fixed="right"><template #default="{row}">
         <el-button link type="primary" :disabled="row.state!=='发放中'" @click="openGrant(row)">发券</el-button>
         <el-button link type="primary" :disabled="row.state==='已结束' || busy" @click="toggle(row)">{{ row.enabled ? '暂停' : '恢复' }}发放</el-button>
       </template></el-table-column>

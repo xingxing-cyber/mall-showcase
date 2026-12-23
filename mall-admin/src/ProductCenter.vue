@@ -18,7 +18,7 @@ import Reviews from './Reviews.vue'
 import FlashSales from './FlashSales.vue'
 const route = useRoute()
 const role = useAuth().role
-const tabs = role==='SUPPORT'? {reviews:'评价管理'} : role==='WAREHOUSE'? {inventory:'库存预警'} : {list:'商品列表',inventory:'库存预警',reviews:'评价管理',flash:'限时秒杀'}
+const tabs = role==='DEMO' ? {list:'商品列表',inventory:'库存预警',flash:'限时秒杀'} : role==='SUPPORT'? {reviews:'评价管理'} : role==='WAREHOUSE'? {inventory:'库存预警'} : {list:'商品列表',inventory:'库存预警',reviews:'评价管理',flash:'限时秒杀'}
 const tab = computed(() => Object.keys(tabs).includes(route.query.tab) ? route.query.tab : Object.keys(tabs)[0])
 </script>
 <style scoped>

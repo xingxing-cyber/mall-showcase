@@ -2,7 +2,7 @@
   <el-skeleton v-if="!stats" :rows="6" animated />
   <template v-else>
     <nav aria-label="运营快捷入口">
-      <router-link to="/analytics">数据统计 →</router-link><router-link to="/banners">管理首页轮播 →</router-link><router-link to="/announcements">发布系统公告 →</router-link>
+      <router-link to="/analytics">数据统计 →</router-link><router-link to="/banners">{{ auth.demo ? '查看首页轮播' : '管理首页轮播' }} →</router-link><router-link to="/announcements">{{ auth.demo ? '查看系统公告' : '发布系统公告' }} →</router-link>
     </nav>
     <div class="metrics">
       <section v-for="metric in metrics" :key="metric.label" class="panel metric">

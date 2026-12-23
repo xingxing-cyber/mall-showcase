@@ -13,7 +13,7 @@
       <el-tag v-if="form.productId" closable @close="router.replace('/products?tab=inventory')">商品 #{{ form.productId }}</el-tag>
       <small v-if="data.threshold" class="end">每个规格 ≤ {{ data.threshold }} 件预警，0 件为缺货</small>
     </div>
-    <div class="batch">
+    <div v-if="!$demo" class="batch">
       <el-checkbox :model-value="!!data.records.length && selected.length===data.records.length" :indeterminate="!!selected.length && selected.length<data.records.length"
                    :disabled="loading || !data.total" @change="selected=$event?data.records.map(r=>r.id):[]">全选本页 · 已选 {{ selected.length }}</el-checkbox>
       <el-button size="small" type="primary" :disabled="!selected.length" @click="edit(data.records.filter(r=>selected.includes(r.id)))">批量调整库存</el-button>
@@ -22,13 +22,13 @@
       <div class="record labels" role="row"><span v-for="title in ['商品 / 规格','销售状态','可用库存','库存状态','操作']" :key="title" role="columnheader">{{ title }}</span></div>
       <div v-for="row in data.records" :key="row.id" role="row" class="record">
         <label role="cell" class="name">
-          <input v-model="selected" class="row-check" type="checkbox" :value="row.id">
+          <input v-if="!$demo" v-model="selected" class="row-check" type="checkbox" :value="row.id">
           <span><b>{{ row.name }}</b><small>{{ row.skuName }} · SKU #{{ row.id }}</small></span>
         </label>
         <span role="cell" class="sale">{{ row.status?'在售':'已下架' }}</span>
         <strong role="cell" class="amount">{{ row.stock }} 件</strong>
         <span role="cell" class="status" :class="!row.stock?'alert':row.stock<=data.threshold?'pending':'good'">{{ !row.stock?'已缺货':row.stock<=data.threshold?'低库存':'充足' }}</span>
-        <div role="cell" class="actions"><el-button link type="primary" @click="edit([row])">{{ row.stock<=data.threshold?'快捷补货':'调整库存' }}</el-button></div>
+        <div role="cell" class="actions"><span v-if="$demo">只读</span><el-button v-else link type="primary" @click="edit([row])">{{ row.stock<=data.threshold?'快捷补货':'调整库存' }}</el-button></div>
       </div>
     </div>
     <el-empty v-if="!loading && !data.total" :description="failed?'加载失败，请重试':'暂无符合条件的规格'" />

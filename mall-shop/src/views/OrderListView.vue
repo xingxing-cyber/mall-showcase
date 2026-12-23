@@ -53,9 +53,9 @@
                 实付：<span class="price total">{{ o.payAmount }}</span>
               </div>
               <div class="side-actions">
-                <el-button size="small" text @click="goDetail(o.orderNo)">{{ o.status === 3 && o.items.some(i => !i.reviewed) ? '去评价' : '查看详情' }}</el-button>
+                <el-button size="small" text @click="goDetail(o.orderNo)">{{ !demo && o.status === 3 && o.items.some(i => !i.reviewed) ? '去评价' : '查看详情' }}</el-button>
                 <el-button
-                  v-if="o.status === 0"
+                  v-if="!demo && o.status === 0"
                   size="small"
                   type="primary"
                   :loading="acting === o.orderNo"
@@ -64,7 +64,7 @@
                   立即支付
                 </el-button>
                 <el-button
-                  v-if="o.status === 0"
+                  v-if="!demo && o.status === 0"
                   size="small"
                   type="danger"
                   plain

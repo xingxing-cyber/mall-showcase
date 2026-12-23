@@ -9,6 +9,7 @@ import com.yourname.mall.module.benefit.mapper.CouponMapper;
 import com.yourname.mall.module.benefit.service.CouponService;
 import com.yourname.mall.module.message.service.OrderMessages;
 
+import com.yourname.mall.module.demo.service.DemoScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import static com.yourname.mall.module.benefit.service.BenefitService.check;
 @RequiredArgsConstructor
 public class CouponServiceImpl implements CouponService {
     private final CouponMapper mapper;
+    private final DemoScope scope;
     private final OperationLog logs;
     private final OrderMessages messages;
 
@@ -31,7 +33,7 @@ public class CouponServiceImpl implements CouponService {
 
     @Override
     public PageResult<Map<String,Object>> management(int pageNo) {
-        return PageResult.of(mapper.management(PageResult.request(pageNo)));
+        return PageResult.of(mapper.management(PageResult.request(pageNo),scope.buyer()));
     }
 
     @Override

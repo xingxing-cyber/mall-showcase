@@ -70,7 +70,9 @@ public interface CouponMapper {
                CASE WHEN NOW()>=c.ends THEN '已结束' WHEN NOW()<c.starts THEN '未开始'
                     WHEN c.enabled=0 THEN '已暂停' WHEN c.claimed>=c.quota THEN '已领完' ELSE '发放中' END AS state
         ,(SELECT COUNT(*) FROM user_coupon u WHERE u.campaign_id=c.id AND u.order_no IS NOT NULL) AS used
-        FROM coupon_campaign c ORDER BY c.id DESC
+        FROM coupon_campaign c
+        WHERE (#{buyer} IS NULL OR EXISTS(SELECT 1 FROM demo_guest d WHERE d.user_id=#{buyer} AND d.campaign_id=c.id))
+        ORDER BY c.id DESC
         """)
-    Page<Map<String,Object>> management(Page<?> page);
+    Page<Map<String,Object>> management(Page<?> page,@Param("buyer") Long buyer);
 }

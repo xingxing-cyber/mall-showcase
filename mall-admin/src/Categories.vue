@@ -2,7 +2,7 @@
   <section class="panel">
     <div class="tools">
       <h2>商品分类 <small>{{ rows.length }} 个一级分类</small></h2>
-      <el-button class="end" type="primary" :icon="Plus" @click="edit()">新增分类</el-button>
+      <el-button v-if="!$demo" class="end" type="primary" :icon="Plus" @click="edit()">新增分类</el-button>
     </div>
     <div v-for="group in rows" :key="group.id" class="group">
       <div class="category">
@@ -11,7 +11,7 @@
           <b>{{ group.name }}</b><small>{{ group.children?.length || 0 }}</small>
         </button>
         <small>排序 {{ group.sort }}</small>
-        <div class="actions">
+        <div v-if="!$demo" class="actions">
           <el-button link type="primary" :icon="Plus" @click="edit(null,group.id)">添加子分类</el-button>
           <el-button link type="primary" @click="edit(group)">编辑</el-button>
           <el-button link type="danger" @click="remove(group)">删除</el-button>
@@ -20,7 +20,7 @@
       <template v-if="!collapsed.has(group.id)">
         <div v-for="row in group.children" :key="row.id" class="category child">
           <span>{{ row.name }}</span><small>排序 {{ row.sort }}</small>
-          <div class="actions">
+          <div v-if="!$demo" class="actions">
             <el-button link type="primary" @click="edit(row)">编辑</el-button>
             <el-button link type="danger" @click="remove(row)">删除</el-button>
           </div>

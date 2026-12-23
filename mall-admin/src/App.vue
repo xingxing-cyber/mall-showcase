@@ -1,5 +1,5 @@
 <template>
-  <main v-if="!auth.token" class="login">
+  <main v-if="!auth.token && !auth.demo" class="login">
     <div class="login-card">
       <div class="cover">
         <div class="brand"><img :src="auth.store.logo || `${base}brand.svg`" alt=""><span>{{ auth.store.name }}</span></div>

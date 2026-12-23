@@ -6,7 +6,7 @@
       <small>等级根据确认收货后的成长值自动调整，退款后扣回。</small>
     </form>
     <el-table :data="result.records" v-loading="loading" empty-text="没有找到买家">
-      <el-table-column label="买家" min-width="180"><template #default="{row}"><b>{{ row.nickname || row.username }}</b><small>{{ row.username }} · #{{ row.id }}</small></template></el-table-column>
+      <el-table-column label="买家" min-width="180"><template #default="{row}"><b>{{ row.nickname || row.username }}</b><small>{{ auth.demo ? '临时账号' : row.username }} · #{{ row.id }}</small></template></el-table-column>
       <el-table-column label="会员等级" min-width="130"><template #default="{row}">{{ row.tier.name }}<small>{{ row.tier.percent===100 ? '基础权益' : `全场 ${row.tier.percent/10} 折` }}</small></template></el-table-column>
       <el-table-column prop="growth" label="成长值" min-width="108" />
       <el-table-column prop="points" label="积分余额" min-width="112" />
@@ -16,7 +16,7 @@
   </section>
   <el-drawer v-model="visible" title="积分与成长流水" size="min(530px,100vw)">
     <template v-if="detail">
-      <h2>{{ buyer.username }} · {{ detail.tier.name }}</h2>
+      <h2>{{ auth.demo ? buyer.nickname : buyer.username }} · {{ detail.tier.name }}</h2>
       <p>积分 {{ detail.account.points }}　成长值 {{ detail.account.growth }}　可用券 {{ detail.couponCount }} 张</p>
       <small>退款会扣回赠分，若积分已使用，负余额由后续入账补足。</small>
       <article v-for="(r,i) in detail.records" :key="i">
@@ -31,7 +31,8 @@
 <script setup>
 import { onMounted,ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
-import { api } from './api'
+import { api, useAuth } from './api'
+const auth = useAuth()
 const keyword=ref(''), result=ref({records:[],total:0}), page=ref(1), loading=ref(false)
 const visible=ref(false), buyer=ref(null), detail=ref(null), historyPage=ref(1)
 const signed=n=>n>0?'+'+n:n
@@ -43,7 +44,7 @@ async function load(pageNo) {
   } finally { loading.value=false }
 }
 async function view(row,pageNo) {
-  detail.value=await api.get(`/admin/benefits/${row.id}`,{params:{pageNo}})
+  detail.value=await api.get(auth.demo ? '/benefits' : `/admin/benefits/${row.id}`,{params:{pageNo}})
   buyer.value=row
   historyPage.value=pageNo
   visible.value=true

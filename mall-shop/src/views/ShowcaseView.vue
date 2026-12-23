@@ -2,14 +2,14 @@
   <main class="showcase">
     <header>
       <div class="brand"><img :src="brand.logo" alt=""><span>{{ brand.name }}</span></div>
-      <a :href="previewUrl">只读后台 ↗</a>
+      <a href="/admin/">只读后台 ↗</a>
     </header>
     <section class="hero">
       <div class="intro">
         <span class="eyebrow">JAVA × AI AGENT　 /　项目体验</span>
         <h1>一套办公装备，<br>怎样买更划算？</h1>
         <p>挑一台轻薄笔记本和一副降噪耳机，看看导购如何从商品库选规格、找优惠，再核对你的预算。</p>
-        <button class="browse" :disabled="busy" @click="enter('/')">{{ user.isLoggedIn ? '继续逛商城' : '一键进入商城' }} →</button>
+        <button class="browse" :disabled="busy" @click="enter('/')">返回商城 →</button>
       </div>
       <div class="art" aria-hidden="true"><img src="/demo/laptop.svg" alt=""><img src="/demo/earphone.svg" alt=""></div>
     </section>
@@ -47,17 +47,14 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { brand } from '@/brand'
-import { previewUrl } from '@/demo'
-import { useUserStore } from '@/stores/user'
 import request from '@/utils/request'
-const user=useUserStore(), router=useRouter()
+const router=useRouter()
 const budget=ref(6400), busy=ref(null), result=ref(null)
 const plan=[['搜索两件商品，按规格选价','searchProducts'],['计算含运费的组合价格','calculateOrderPrice'],['查找适用优惠券并重新计价','getAvailableCoupons']]
 async function enter(target) {
   if (busy.value) return
   busy.value=target
   try {
-    if (!user.isLoggedIn) user.accept(await request.post('/demo/guest'))
     if (target==='run') result.value=await request.post('/demo/replay',null,{params:{budget:budget.value}})
     else await router.push(target)
   } catch { result.value=null /* 由请求拦截器提示错误，并在会话过期后清除身份 */ }

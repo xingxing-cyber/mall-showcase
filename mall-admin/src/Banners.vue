@@ -1,6 +1,6 @@
 <template>
   <section class="panel">
-    <div class="tools"><h2>首页精选</h2><el-button class="end" type="primary" :icon="Plus" @click="edit()">新增轮播图</el-button></div>
+    <div class="tools"><h2>首页精选</h2><el-button v-if="!$demo" class="end" type="primary" :icon="Plus" @click="edit()">新增轮播图</el-button></div>
     <p class="tip">按排序值从小到大展示。没有配置时自动精选热销商品；全部停用可隐藏轮播。关联商品下架后不再展示。</p>
     <el-skeleton v-if="loading" :rows="4" animated />
     <el-empty v-else-if="!rows.length" :description="failed?'加载失败，请刷新重试':'尚未配置轮播图，首页使用自动精选'" />
@@ -14,9 +14,9 @@
         <div class="target">商品 #{{ row.spuId }} · {{ row.productName || '商品已删除' }}</div>
         <div class="actions">
           <span class="status" :class="!row.enabled?'':row.available?'good':'alert'">{{ !row.enabled?'已停用':row.available?'展示中':'商品不可用' }}</span>
-          <el-button link type="primary" @click="edit(row)">编辑</el-button>
-          <el-button link :disabled="saving || (!row.enabled && !row.available)" @click="toggle(row)">{{ row.enabled?'停用':'启用' }}</el-button>
-          <el-button link type="danger" :disabled="saving" @click="remove(row)">删除</el-button>
+          <el-button v-if="!$demo" link type="primary" @click="edit(row)">编辑</el-button>
+          <el-button v-if="!$demo" link :disabled="saving || (!row.enabled && !row.available)" @click="toggle(row)">{{ row.enabled?'停用':'启用' }}</el-button>
+          <el-button v-if="!$demo" link type="danger" :disabled="saving" @click="remove(row)">删除</el-button>
         </div>
       </article>
     </div>

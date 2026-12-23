@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import request from '@/utils/request'
 import { login as loginApi, getUserInfo } from '@/api'
 
 export const useUserStore = defineStore('user', () => {
@@ -13,11 +14,15 @@ export const useUserStore = defineStore('user', () => {
     return accept(await loginApi(form))
   }
 
+  async function enterDemo() {
+    if (!token.value) accept(await request.post('/demo/guest'))
+  }
+
   function accept(data) {
     token.value = data.token
     user.value = data.user
-    localStorage.setItem('mall_token', data.token)
     localStorage.setItem('mall_user', JSON.stringify(data.user))
+    localStorage.setItem('mall_token', data.token)
     return data
   }
 
@@ -38,5 +43,5 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem('mall_user')
   }
 
-  return { token, user, isLoggedIn, nickname, login, accept, refreshUser, logout }
+  return { token, user, isLoggedIn, nickname, login, enterDemo, refreshUser, logout }
 })

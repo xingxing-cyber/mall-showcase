@@ -20,13 +20,16 @@ public interface AdminUserMapper {
     int updateStatus(@Param("status") int status, @Param("id") long id);
 
     @Select("""
+        <script>
         SELECT id, username, nickname, avatar, status, create_time AS createTime,
                IF(status=0,'正常','已禁用') AS statusName,
                COALESCE(r.points,0) AS points, COALESCE(r.growth,0) AS growth,
                (SELECT COUNT(*) FROM orders o WHERE o.user_id=u.id AND o.deleted=0) AS orderCount
         FROM `user` u LEFT JOIN reward_account r ON r.user_id=u.id
-        WHERE deleted=0 AND username<>'admin' AND NOT EXISTS (SELECT 1 FROM staff_role s WHERE s.user_id=u.id)
+        WHERE deleted=0 AND username!='admin' AND NOT EXISTS (SELECT 1 FROM staff_role s WHERE s.user_id=u.id)
+        <if test="buyer != null">AND u.id=#{buyer}</if>
         AND (username LIKE #{term} OR nickname LIKE #{term}) ORDER BY id DESC
+        </script>
         """)
-    Page<Map<String,Object>> buyers(Page<?> page, @Param("term") String term);
+    Page<Map<String,Object>> buyers(Page<?> page, @Param("term") String term,@Param("buyer") Long buyer);
 }

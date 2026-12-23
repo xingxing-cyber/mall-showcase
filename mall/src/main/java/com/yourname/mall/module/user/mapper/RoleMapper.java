@@ -4,7 +4,7 @@ import org.apache.ibatis.annotations.*;
 
 @Mapper
 public interface RoleMapper {
-    @Select("SELECT CASE WHEN EXISTS(SELECT 1 FROM demo_guest WHERE user_id=#{userId}) THEN 'GUEST' "
+    @Select("SELECT CASE WHEN EXISTS(SELECT 1 FROM demo_guest WHERE user_id=#{userId}) THEN 'DEMO' "
             + "ELSE COALESCE(MAX(role_code),'USER') END FROM staff_role WHERE user_id=#{userId}")
     String role(@Param("userId") long userId);
 }

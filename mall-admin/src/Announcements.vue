@@ -1,6 +1,6 @@
 <template>
   <section class="panel">
-    <div class="tools"><h2>系统公告</h2><el-button class="end" type="primary" :icon="Plus" @click="title='';body='';show=true">发布公告</el-button></div>
+    <div class="tools"><h2>系统公告</h2><el-button v-if="!$demo" class="end" type="primary" :icon="Plus" @click="title='';body='';show=true">发布公告</el-button></div>
     <p class="description">公告面向所有登录用户。发货、退款审核结果由系统自动发送，仅订单所属买家可见。</p>
     <el-skeleton v-if="loading" :rows="5" animated />
     <el-empty v-else-if="!rows.length" description="还没有发布过公告" />
@@ -8,7 +8,7 @@
       <header><h3>{{ row.title }}</h3><span class="status" :class="{good:!row.withdrawn}">{{ row.withdrawn?'已撤回':'已发布' }}</span></header>
       <p>{{ row.body }}</p>
       <footer><small>发布于 {{ time(row.created) }}<span v-if="row.withdrawn"> · 撤回于 {{ time(row.withdrawn) }}</span></small>
-        <el-button v-if="!row.withdrawn" type="danger" link :disabled="busy" @click="withdraw(row)">撤回公告</el-button></footer>
+        <el-button v-if="!$demo && !row.withdrawn" type="danger" link :disabled="busy" @click="withdraw(row)">撤回公告</el-button></footer>
     </article>
     <el-pagination hide-on-single-page :current-page="page" :page-size="15" :total="total" layout="prev,pager,next" @current-change="load" />
   </section>

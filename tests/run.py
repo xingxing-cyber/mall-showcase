@@ -495,7 +495,7 @@ def run(tmp, jar=JAR, rabbit=False):
             one,two=[demo('demo/guest',method='POST') for _ in range(2)]
             a,b=one['token'],two['token']
             uid=one['user']['id']
-            assert one['user']['role']=='GUEST' and demo('user/info',a)==one['user']!=two['user']
+            assert one['user']['role']=='DEMO' and demo('user/info',a)==one['user']!=two['user']
             blocked('user/info',a,port=18392)
             no=demo('orders',a)[0]['orderNo']
             assert demo('orders/'+no,a)['status']==2 and demo('orders',b)[0]['orderNo']!=no
@@ -514,10 +514,31 @@ def run(tmp, jar=JAR, rabbit=False):
             assert no in turn['content'] and not demo('ai/sessions',b)
             demo('ai/sessions/'+turn['sessionKey']+'/messages',b,code=1004)
             assert '演示环境' in demo('ai/chat',a,dict(message='推荐耳机'))['content'] and Model.requests==calls
-            overview=demo('demo/overview')
-            assert overview['counts']['guests']==2 and len([t for t in overview['tools'] if t['replay']])==3
-            assert not any(x in str(overview) for x in (no,one['user']['username'],'phone','prompt','token'))
-            for path,method in [('admin/orders','GET'),('admin/users','GET'),('admin/ai-settings','GET'),
+            blocked('admin/orders')
+            blocked('demo/tools')
+            for path in ('admin/statistics','admin/statistics/period','admin/products','admin/products/1',
+                         'admin/inventory','admin/banners','admin/announcements','admin/flash-sales',
+                         'admin/product-cache','admin/protection','admin/orders/refunds'):
+                demo(path,a)
+            for path in ('admin/orders','admin/orders/shipments'):
+                orders=demo(path,a)
+                assert orders['total']==1 and orders['records'][0]['orderNo']==no
+                assert no not in str(demo(path,b))
+            users=demo('admin/users',a)
+            assert users['total']==1 and users['records'][0]['id']==uid and two['user']['username'] not in str(users)
+            coupons=demo('admin/coupons',a)
+            assert coupons['total']==1 and coupons['records'][0]['id']==coupon
+            tools=demo('demo/tools',a)
+            assert len(tools)==6 and all('inputSchema' in tool for tool in tools)
+            hit=demo('demo/tools/test',a,dict(tool='searchProducts',arguments=dict(keyword='耳机')))
+            assert hit['success'] and hit['output'][0]['name']=='无线降噪耳机'
+            assert not demo('demo/tools/test',a,dict(tool='unknown',arguments={}))['success']
+            assert Model.requests==calls
+            for path,method in [('admin/orders/export','GET'),('admin/users/export','GET'),('admin/products/export','GET'),
+                                ('admin/statistics/export','GET'),('admin/ai-settings','GET'),('admin/logs','GET'),
+                                ('admin/agents','GET'),('admin/agents/tools/test','POST'),('admin/staff','GET'),
+                                ('admin/product-cache/local','DELETE'),('admin/inventory','PUT'),('admin/users/1/orders','GET'),
+                                ('admin/orders/'+no+'/fulfillment','GET'),('admin/orders/1/items','GET'),
                                 ('admin/products','POST'),('orders','POST'),('pay/callback','POST'),
                                 ('orders/'+no+'/receive','PUT'),('addresses','POST'),('user/profile','PUT')]:
                 blocked(path,a,method,status=403)
@@ -534,7 +555,7 @@ def run(tmp, jar=JAR, rabbit=False):
                 assert demoSql(f'SELECT COUNT(*) FROM {table}')=='1',table
             assert demoSql('SELECT COUNT(*) FROM ai_chat_message')=='0' and demo('user/info',b)==two['user']
             assert demoSql("SELECT COUNT(*) FROM `user` WHERE username='admin'")=='1'
-            print('PASS showcase: isolated guests, real offline tools, read-only preview, expiry and scoped cleanup')
+            print('PASS showcase: isolated guests, real offline tools, read-only admin, expiry and scoped cleanup')
             server.shutdown()
     except Exception:
         for file in tmp.glob('*.log'):

@@ -52,7 +52,7 @@
       </div>
     </nav>
     <div class="account">
-      <router-link to="/profile" class="caption identity" :inert="compact" :aria-hidden="compact" @click="emit('navigate')">
+      <router-link :to="auth.demo ? auth.home : '/profile'" class="caption identity" :inert="compact" :aria-hidden="compact" @click="emit('navigate')">
         <img v-if="auth.user.avatar" :src="auth.user.avatar" alt=""><el-icon v-else><User /></el-icon>
         <span :title="auth.user.nickname">{{ auth.user.nickname || auth.user.username }}</span>
       </router-link>

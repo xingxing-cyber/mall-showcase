@@ -70,7 +70,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean active(Claims claims) {
         // 正常站和访客站的登录凭证不能混用，即使部署时误用了相同签名密钥。
-        if (demo != "GUEST".equals(claims.get("role"))) return false;
+        String role=claims.get("role",String.class);
+        if ("GUEST".equals(role) || demo != "DEMO".equals(role)) return false;
         long id=Long.parseLong(claims.getSubject());
         return demo ? versions.activeGuest(id,claims.get("username",String.class))
                 : versions.active(id,(Number)claims.get("ver"));

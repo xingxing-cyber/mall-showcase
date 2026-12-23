@@ -7,9 +7,9 @@
       </el-select>
       <el-button @click="search">查询</el-button>
       <ExportButton resource="products" name="商品" :params="filters" :disabled="loading || !data.total" />
-      <el-button class="end" type="primary" :icon="Plus" @click="edit()">新增商品</el-button>
+      <el-button v-if="!$demo" class="end" type="primary" :icon="Plus" @click="edit()">新增商品</el-button>
     </div>
-    <div class="batch">
+    <div v-if="!$demo" class="batch">
       <el-checkbox :model-value="!!data.records.length && selected.length===data.records.length" :indeterminate="selected.length>0 && selected.length<data.records.length"
                    :disabled="loading || !data.total" @change="selected=$event?data.records.map(r=>r.id):[]">全选本页 · 已选 {{ selected.length }}</el-checkbox>
       <el-button size="small" :disabled="!selected.length || changing" @click="setStatus(1)">批量上架</el-button>
@@ -21,7 +21,7 @@
       </div>
       <div v-for="row in data.records" :key="row.id" role="row" class="record">
         <div role="cell" class="product-title">
-          <input type="checkbox" class="row-check" v-model="selected" :value="row.id" :aria-label="`选择${row.name}`" />
+          <input v-if="!$demo" type="checkbox" class="row-check" v-model="selected" :value="row.id" :aria-label="`选择${row.name}`" />
           <div><b>{{ row.name }}</b><small>ID: {{ row.id }}</small></div>
         </div>
         <span class="category" role="cell">{{ categoryNames[row.categoryId] || '未分类' }}</span>
@@ -32,16 +32,16 @@
         </router-link>
         <span role="cell" class="status" :class="{good:row.status}">{{ row.status ? '在售' : '已下架' }}</span>
         <div role="cell" class="actions">
-          <el-button link type="primary" @click="edit(row.id)">编辑</el-button>
-          <el-button link type="danger" @click="remove(row)">删除</el-button>
+          <el-button link type="primary" @click="edit(row.id)">{{ $demo ? '查看详情' : '编辑' }}</el-button>
+          <el-button v-if="!$demo" link type="danger" @click="remove(row)">删除</el-button>
         </div>
       </div>
     </div>
     <el-empty v-if="!loading && !data.total" :description="failed?'加载失败，请重试':'暂无符合条件的商品'" :image-size="94" />
     <el-pagination background :pager-count="5" :current-page="page" :page-size="15" :total="data.total" layout="total, prev, pager, next" @current-change="load" />
   </section>
-  <el-drawer v-model="show" destroy-on-close :title="form.id ? '编辑商品' : '新增商品'" size="min(760px,100vw)" :close-on-click-modal="false">
-    <el-form label-position="top">
+  <el-drawer v-model="show" destroy-on-close :title="$demo ? '商品详情' : form.id ? '编辑商品' : '新增商品'" size="min(760px,100vw)" :close-on-click-modal="false">
+    <el-form :disabled="$demo" label-position="top">
       <h2 class="form-heading">基本信息</h2>
       <el-form-item label="商品名称" required><el-input v-model.trim="form.name" maxlength="200" /></el-form-item>
       <div class="pair">
@@ -57,24 +57,24 @@
         <el-input v-model.trim="form.mainImage" maxlength="255" placeholder="输入图片地址或上传图片" clearable />
         <div class="media">
           <el-image v-if="form.mainImage?.startsWith('/api/media/')" :src="form.mainImage" fit="contain" />
-          <ImageUpload label="上传主图" @pending="uploads+=$event" @uploaded="form.mainImage=$event" />
+          <ImageUpload v-if="!$demo" label="上传主图" @pending="uploads+=$event" @uploaded="form.mainImage=$event" />
         </div>
       </el-form-item>
       <el-form-item label="商品详情"><el-input v-model="form.detail" type="textarea" :rows="3" maxlength="20000" /></el-form-item>
-      <div class="tools"><h2>销售规格</h2><el-button class="end" :icon="Plus" @click="form.skus.push(variant())">添加规格</el-button></div>
+      <div class="tools"><h2>销售规格</h2><el-button v-if="!$demo" class="end" :icon="Plus" @click="form.skus.push(variant())">添加规格</el-button></div>
       <div v-for="(sku,i) in form.skus" :key="sku.id || sku.draftKey" class="variant">
         <el-form-item label="规格名称" required><el-input v-model.trim="sku.skuName" maxlength="200" placeholder="如 黑色 256G" /></el-form-item>
         <el-form-item label="价格（元）" required><el-input-number v-model="sku.price" :controls="false" :min="0.01" :precision="2" /></el-form-item>
         <el-form-item label="库存" required><el-input-number v-model="sku.stock" :controls="false" :min="0" :precision="0" /></el-form-item>
-        <el-button link type="danger" :disabled="form.skus.length===1" @click="form.skus.splice(i,1)">移除</el-button>
+        <el-button v-if="!$demo" link type="danger" :disabled="form.skus.length===1" @click="form.skus.splice(i,1)">移除</el-button>
         <el-input v-model.trim="sku.image" class="image" placeholder="规格图片地址（选填）" maxlength="255" clearable />
         <div class="image media">
           <el-image v-if="sku.image?.startsWith('/api/media/')" :src="sku.image" fit="contain" />
-          <ImageUpload label="上传规格图" @pending="uploads+=$event" @uploaded="sku.image=$event" />
+          <ImageUpload v-if="!$demo" label="上传规格图" @pending="uploads+=$event" @uploaded="sku.image=$event" />
         </div>
       </div>
     </el-form>
-    <template #footer>
+    <template v-if="!$demo" #footer>
       <el-button @click="show=false">取消</el-button>
       <el-button type="primary" :disabled="uploads>0" :loading="saving" @click="save">保存商品</el-button>
     </template>

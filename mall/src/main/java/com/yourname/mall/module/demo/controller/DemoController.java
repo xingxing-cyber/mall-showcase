@@ -4,6 +4,8 @@ import com.yourname.mall.common.result.Result;
 import com.yourname.mall.common.util.UserContext;
 import com.yourname.mall.module.demo.service.DemoReplay;
 import com.yourname.mall.module.demo.service.DemoService;
+import com.yourname.mall.module.agent.dto.ToolCall;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,8 +22,13 @@ public class DemoController {
     @PostMapping("/guest")
     public Result<?> guest() { return Result.success(demo.guest()); }
 
-    @GetMapping("/overview")
-    public Result<?> overview() { return Result.success(demo.overview()); }
+    @GetMapping("/tools")
+    public Result<?> tools() { return Result.success(demo.catalog()); }
+
+    @PostMapping("/tools/test")
+    public Result<?> test(@Valid @RequestBody ToolCall call) {
+        return Result.success(demo.test(UserContext.requireUserId(),call));
+    }
 
     @PostMapping("/replay")
     public Result<?> replay(@RequestParam(defaultValue="6400") int budget) {

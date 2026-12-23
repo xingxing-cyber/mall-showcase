@@ -19,7 +19,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class DemoReplay {
-    static final List<String> ALLOWED=List.of("searchProducts","calculateOrderPrice","getAvailableCoupons");
+    private static final List<String> ALLOWED=List.of("searchProducts","calculateOrderPrice","getAvailableCoupons");
     private final ToolRegistry tools;
     private final ObjectMapper json;
     public record Step(String tool, String label, long elapsedMs) {}

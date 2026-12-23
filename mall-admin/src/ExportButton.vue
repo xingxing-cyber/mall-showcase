@@ -1,5 +1,5 @@
 <template>
-  <el-button :icon="Download" :loading="loading" title="按当前查询结果导出全部匹配记录（最多一万行）" @click="download">导出 Excel</el-button>
+  <el-button v-if="!$demo" :icon="Download" :loading="loading" title="按当前查询结果导出全部匹配记录（最多一万行）" @click="download">导出 Excel</el-button>
 </template>
 <script setup>
 import { ref } from 'vue'

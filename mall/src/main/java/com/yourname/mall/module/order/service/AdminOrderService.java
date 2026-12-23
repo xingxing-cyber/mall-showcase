@@ -13,6 +13,7 @@ import com.yourname.mall.module.order.mapper.OrderMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import jakarta.validation.constraints.*;
+import com.yourname.mall.module.demo.service.DemoScope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ import java.util.Map;
 public class AdminOrderService {
 
     private final OrderMapper orderMapper;
+    private final DemoScope scope;
     private final AdminOrderMapper mapper;
     private final OperationLog logs;
     private final OrderMessages messages;
@@ -59,7 +61,7 @@ public class AdminOrderService {
             throw BusinessException.of(ResultCode.PARAM_ERROR,"最低金额不能高于最高金额");
         String term = f.keyword()==null || f.keyword().isBlank() ? null : "%"+f.keyword().strip()+"%";
         return mapper.orders(page,export,f.status(),term,f.startDate(),
-                f.endDate()==null ? null : f.endDate().plusDays(1),f.minAmount(),f.maxAmount());
+                f.endDate()==null ? null : f.endDate().plusDays(1),f.minAmount(),f.maxAmount(),scope.buyer());
     }
 
     /** 导航角标与物流、售后的待处理队列口径一致，只返回数量。 */
@@ -70,13 +72,13 @@ public class AdminOrderService {
     @Transactional(readOnly=true)
     public PageResult<Map<String,Object>> shipments(String keyword, int state, int pageNo) {
         if (state < -1 || state > 1) throw BusinessException.of(ResultCode.PARAM_ERROR,"未知发货状态");
-        return PageResult.of(mapper.shipments(PageResult.request(pageNo),"%"+keyword.strip()+"%",state));
+        return PageResult.of(mapper.shipments(PageResult.request(pageNo),"%"+keyword.strip()+"%",state,scope.buyer()));
     }
 
     @Transactional(readOnly=true)
     public PageResult<Map<String,Object>> refunds(String keyword, int state, int pageNo) {
         if (state < -1 || state > 2) throw BusinessException.of(ResultCode.PARAM_ERROR,"未知审核状态");
-        return PageResult.of(mapper.refunds(PageResult.request(pageNo),"%"+keyword.strip()+"%",state));
+        return PageResult.of(mapper.refunds(PageResult.request(pageNo),"%"+keyword.strip()+"%",state,scope.buyer()));
     }
 
     /**

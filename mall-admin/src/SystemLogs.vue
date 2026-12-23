@@ -17,9 +17,10 @@ import Logs from './Logs.vue'
 import Deliveries from './Deliveries.vue'
 import ProductCache from './ProductCache.vue'
 import Protection from './Protection.vue'
+import { useAuth } from './api'
 const router=useRouter(), route=useRoute()
-const tabs={ops:'操作日志',login:'登录日志',delivery:'通知投递',cache:'商品缓存',protection:'服务保护'}
-const tab=computed(()=>Object.hasOwn(tabs,route.query.tab)?route.query.tab:'ops')
+const tabs=useAuth().demo ? {cache:'商品缓存',protection:'服务保护'} : {ops:'操作日志',login:'登录日志',delivery:'通知投递',cache:'商品缓存',protection:'服务保护'}
+const tab=computed(()=>Object.hasOwn(tabs,route.query.tab)?route.query.tab:Object.keys(tabs)[0])
 </script>
 <style scoped>
 .log-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px }

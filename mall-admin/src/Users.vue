@@ -10,14 +10,14 @@
       <div v-for="row in result.records" :key="row.id" class="record" role="row">
         <div role="cell" class="buyer">
           <el-avatar :src="row.avatar || undefined">{{ (row.nickname || row.username).slice(0,1) }}</el-avatar>
-          <div><b>{{ row.nickname || row.username }}</b><small>{{ row.username }} · ID {{ row.id }}</small></div>
+          <div><b>{{ row.nickname || row.username }}</b><small>{{ auth.demo ? '临时账号' : row.username }} · ID {{ row.id }}</small></div>
         </div>
         <span role="cell" class="time">{{ time(row.createTime) }}</span>
         <span role="cell" class="count">{{ row.orderCount }} <span class="compact-label">笔订单</span></span>
         <span role="cell" class="status" :class="Number(row.status) ? 'alert' : 'good'">{{ Number(row.status) ? '已禁用' : '正常' }}</span>
         <div role="cell" class="actions">
           <el-button link type="primary" @click="view(row)">交易记录</el-button>
-          <el-button link :type="Number(row.status)?'primary':'danger'" :loading="changing===row.id" @click="change(row)">{{ Number(row.status) ? '启用' : '禁用' }}</el-button>
+          <el-button v-if="!$demo" link :type="Number(row.status)?'primary':'danger'" :loading="changing===row.id" @click="change(row)">{{ Number(row.status) ? '启用' : '禁用' }}</el-button>
         </div>
       </div>
     </div>
@@ -25,7 +25,7 @@
     <el-pagination background :pager-count="5" :page-size="15" :total="result.total" :current-page="page" layout="total,prev,pager,next" @current-change="load" />
   </section>
   <el-drawer v-model="show" title="交易记录" size="min(520px,100vw)">
-    <h2>{{ buyer.username }} · {{ orders.length }} 笔订单</h2>
+    <h2>{{ auth.demo ? buyer.nickname : buyer.username }} · {{ orders.length }} 笔订单</h2>
     <article v-for="row in orders" :key="row.orderNo">
       <div><b>{{ row.orderNo }}</b><small>{{ time(row.createTime) }}</small></div>
       <div><b>{{ money(row.payAmount) }}</b><small>{{ states[Number(row.status)] }}</small></div>
@@ -40,14 +40,15 @@ import ExportButton from './ExportButton.vue'
 import { states } from './orderStates'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { api,confirm,money } from './api'
+import { api,confirm,money, useAuth } from './api'
+const auth = useAuth()
 const keyword = ref('')
 const { data:result, filters, page, loading, failed, search, load } = usePage('/admin/users', () => ({keyword:keyword.value}))
 const show = ref(false), buyer = ref({}), orders = ref([]), changing = ref(null)
 
 const time = value => String(value).replace('T',' ').slice(0,19)
 async function view(row) {
-  orders.value = await api.get(`/admin/users/${row.id}/orders`)
+  orders.value = await api.get(auth.demo ? '/orders' : `/admin/users/${row.id}/orders`)
   buyer.value = row
   show.value = true
 }

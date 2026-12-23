@@ -14,6 +14,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.yourname.mall.module.agent.dto.ToolCall;
+import com.yourname.mall.module.agent.vo.AgentCenter.Tool;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -41,7 +44,7 @@ public class DemoService {
         var user = new User();
         user.setUsername("guest_"+UUID.randomUUID());
         user.setPassword("!"); // 无密码登录入口，非 BCrypt 值不能用于普通登录
-        user.setNickname("体验访客");
+        user.setNickname("演示用户");
         user.setStatus(0);
         users.insert(user);
         long uid=user.getId();
@@ -55,14 +58,19 @@ public class DemoService {
         String no="99"+String.format(java.util.Locale.ROOT,"%017d",uid);
         if (demo.order(uid,no)!=1 || demo.item(no)!=1) throw new IllegalStateException("缺少演示商品");
         demo.ship(no);
-        return Map.of("token",jwt.generate(uid,user.getUsername(),"GUEST",0,3600),"user",accounts.getById(uid));
+        return Map.of("token",jwt.generate(uid,user.getUsername(),"DEMO",0,3600),"user",accounts.getById(uid));
     }
 
-    public Map<String,Object> overview() {
-        // 公开投影：不返回用户、模型配置、调用日志或工具参数。
-        var catalog=tools.catalog().stream().map(t -> Map.of("key",t.key(),"label",t.label(),
-                "description",t.description(),"replay",DemoReplay.ALLOWED.contains(t.key()))).toList();
-        return Map.of("counts",demo.counts(),"tools",catalog);
+    // 只承认明确审查过的只读工具，新注册的工具不自动对外开放。
+    private static final List<String> TOOLS=List.of("searchProducts","getProductDetail","checkStock",
+            "compareProducts","getAvailableCoupons","calculateOrderPrice");
+
+    public List<Tool> catalog() {
+        return tools.catalog().stream().filter(t -> TOOLS.contains(t.key())).toList();
+    }
+
+    public ToolRegistry.Outcome test(long uid,ToolCall call) {
+        return tools.run(uid,TOOLS,call);
     }
 
     // 令牌到期后再留出在途请求的时间；多个实例只处理自己锁定的行。

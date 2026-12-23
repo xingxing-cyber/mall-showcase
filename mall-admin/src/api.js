@@ -4,18 +4,28 @@ import { defineStore } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 export const useAuth = defineStore('auth', {
-  state: () => ({ token: sessionStorage.getItem('ops-token') || '', user:null, store:{name:'优选商城',logo:''} }),
+  state: () => ({ demo:false, token: sessionStorage.getItem('ops-token') || '', user:null, store:{name:'优选商城',logo:''} }),
   getters: { role: state => state.user?.role, home: state => roles[state.user?.role]?.home || '/' },
   actions: {
-    reset() { this.token = ''; this.user=null; sessionStorage.removeItem('ops-token') },
+    reset() {
+      if (this.demo) {
+        if (localStorage.getItem('mall_token') === this.token) {
+          localStorage.removeItem('mall_token')
+          localStorage.removeItem('mall_user')
+        }
+        location.replace('/login?admin=1')
+      } else sessionStorage.removeItem('ops-token')
+      this.token = ''
+      this.user = null
+    },
     async refresh() {
       const user = await api.get('/user/info')
-      if (!roles[user.role]) return this.reset()
+      if (!roles[user.role] || this.demo !== (user.role === 'DEMO')) return this.reset()
       this.user = user
     },
     async login(credentials) {
       const {user, token} = await api.post('/auth/login', credentials)
-      if (!roles[user.role]) return ElMessage.error('请使用管理员账号')
+      if (!roles[user.role] || user.role === 'DEMO') return ElMessage.error('请使用管理员账号')
       sessionStorage.setItem('ops-token', token)
       this.token = token
       this.user = user
@@ -30,7 +40,14 @@ export const useAuth = defineStore('auth', {
 })
 export const api = axios.create({baseURL:'/api', timeout:15000})
 api.interceptors.request.use(config => {
-  if (useAuth().token) config.headers.Authorization = `Bearer ${useAuth().token}`
+  const auth = useAuth()
+  const read = config.method === 'get' && config.responseType !== 'blob'
+  const tool = config.method === 'post' && config.url === '/demo/tools/test'
+  if (auth.demo && !read && !tool) {
+    ElMessage.warning('演示后台仅支持查看，无法修改或导出数据')
+    return Promise.reject(Object.assign(new Error('演示后台只读'), {config:{silent:true}}))
+  }
+  if (auth.token) config.headers.Authorization = `Bearer ${auth.token}`
   return config
 })
 api.interceptors.response.use(async ({data,config}) => {

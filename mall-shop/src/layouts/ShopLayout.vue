@@ -1,16 +1,19 @@
 <template>
   <div class="shop-layout">
-    <div v-if="demo" class="demo-strip"><span>访客演示 · 仅试算，不实际交易</span><router-link to="/showcase">返回导购体验 →</router-link></div>
+    <div v-if="demo" class="demo-strip">
+      <span>演示环境 · 不产生真实交易</span>
+      <a href="/admin/" @click.prevent="enterDemo(true)">体验管理后台 →</a>
+    </div>
     <header class="shop-header">
       <div class="header-inner frame">
         <router-link to="/" class="brand"><img :src="brand.logo" alt=""><span>{{ brand.name }}</span></router-link>
         <nav class="pages" aria-label="主导航">
           <router-link to="/">首页</router-link>
           <router-link to="/products">全部商品</router-link>
-          <router-link v-if="!demo" to="/flash-sales">限时秒杀</router-link>
+          <router-link to="/flash-sales">限时秒杀</router-link>
           <router-link to="/coupons">{{ demo ? '我的券' : '领券中心' }}</router-link>
         </nav>
-        <router-link v-if="!demo" class="mobile-flash" to="/flash-sales">限时秒杀</router-link>
+        <router-link class="mobile-flash" to="/flash-sales">限时秒杀</router-link>
         <form role="search" class="search" @submit.prevent="doSearch">
           <button type="submit" aria-label="搜索"><el-icon :size="20"><Search /></el-icon></button>
           <input v-model="keyword" type="search" placeholder="搜索你感兴趣的商品" aria-label="搜索商品" />
@@ -44,6 +47,7 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+          <button v-else-if="demo" class="login" :disabled="entering" @click="enterDemo(false)">{{ entering ? '进入中…' : '一键体验' }}</button>
           <router-link v-else class="login" to="/login">登录 / 注册</router-link>
         </nav>
       </div>
@@ -81,6 +85,18 @@ onUnmounted(() => {
 })
 const keyword = ref('')
 watch(() => route.query.keyword, value => { keyword.value = String(value || '') }, { immediate: true })
+
+const entering = ref(false)
+async function enterDemo(admin) {
+  if (entering.value) return
+  entering.value = true
+  try {
+    await user.enterDemo()
+    if (admin) location.assign('/admin/')
+    else await cart.load()
+  } catch { /* 请求拦截器提示错误 */ }
+  finally { entering.value = false }
+}
 
 function doSearch() {
   router.push({ name: 'products', query: { keyword: keyword.value.trim() || undefined } })

@@ -46,9 +46,10 @@
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { api } from '../api'
+import { api, useAuth } from '../api'
 import { argumentsFor, requestFor, validateLines } from './tools'
 import ToolOutput from './ToolOutput.vue'
+const auth=useAuth()
 const props=defineProps({tools:Array,row:Object,draft:Object})
 const labels={keyword:'搜索关键词',maxPrice:'最高单价（元）',spuId:'商品 ID',skuId:'SKU ID',quantity:'需求数量',points:'抵扣积分',budget:'总预算（元）',couponId:'优惠券 ID'}
 const selected=ref(props.tools.find(t=>t.key==='searchProducts')?.key || props.tools[0]?.key)
@@ -89,7 +90,7 @@ async function run(){
   busy.value=true
   lastCall.value={tool:selected.value,arguments:args.value}
   try {
-    const [path,body]=requestFor(lastCall.value,props.row,props.draft)
+    const [path,body]=auth.demo ? ['/demo/tools/test',lastCall.value] : requestFor(lastCall.value,props.row,props.draft)
     const data=await api.post(path,body)
     result.value=props.row || props.draft ? data.execution : data
   } catch { error.value='请求未完成，请检查权限、配置与发布版本后重试。' }

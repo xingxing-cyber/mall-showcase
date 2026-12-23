@@ -3,7 +3,7 @@
     <header>
       <div><h2>商品详情缓存</h2><p>当前 API 实例启动以来的累计数据<span v-if="updated"> · {{ updated }} 更新</span></p></div>
       <div class="actions">
-        <el-button :disabled="!data || loading" :loading="clearing" @click="clearLocal">清理本机缓存</el-button>
+        <el-button v-if="!$demo" :disabled="!data || loading" :loading="clearing" @click="clearLocal">清理本机缓存</el-button>
         <el-button type="primary" :icon="Refresh" :loading="loading" :disabled="clearing" @click="load">刷新</el-button>
       </div>
     </header>

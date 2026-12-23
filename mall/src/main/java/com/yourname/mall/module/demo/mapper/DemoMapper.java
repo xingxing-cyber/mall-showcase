@@ -54,14 +54,6 @@ public interface DemoMapper {
     @Insert("INSERT INTO shipment(order_no,carrier,tracking) VALUES(#{no},'示例速递',CONCAT('DEMO',#{no}))")
     void ship(String no);
 
-    record Counts(long guests, long orders, long products) {}
-    @Select("""
-        SELECT (SELECT COUNT(*) FROM demo_guest WHERE expires_at>NOW()) guests,
-               (SELECT COUNT(*) FROM orders o JOIN demo_guest g ON g.user_id=o.user_id WHERE g.expires_at>NOW()) orders,
-               (SELECT COUNT(*) FROM product_spu WHERE status=1 AND deleted=0) products
-        """)
-    Counts counts();
-
     record Expired(long userId, long campaignId) {}
     @Select("""
         SELECT user_id,campaign_id FROM demo_guest WHERE expires_at<NOW()-INTERVAL 5 MINUTE

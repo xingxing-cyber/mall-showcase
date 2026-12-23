@@ -27,7 +27,7 @@
         <strong role="cell" class="amount">{{ money(row.payAmount) }}</strong>
         <span role="cell" class="status" :class="tones[row.status]">{{ states[row.status] }}</span>
         <div role="cell" class="actions">
-          <el-button type="primary" link @click="drawer.view(row)">{{ row.status===1 && auth.role==='ADMIN' ? '查看并发货' : row.status===6 ? '审核退款' : '查看详情' }}</el-button>
+          <el-button type="primary" link @click="drawer.view(row)">{{ row.status===1 && auth.role==='ADMIN' ? '查看并发货' : !auth.demo && row.status===6 ? '审核退款' : '查看详情' }}</el-button>
         </div>
       </div>
     </div>

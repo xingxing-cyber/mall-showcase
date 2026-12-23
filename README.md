@@ -28,7 +28,7 @@
 
 ## 作品演示 · D1
 
-[独立访客模式](docs/showcase.md)默认关闭。按下方准备依赖并打包后，执行 `python -X utf8 deploy/demo.py --showcase`，打开 [导购体验](http://localhost:5183/showcase) 或 [只读后台](http://localhost:5184/admin/)。不共享普通商城账号或数据库，不需要模型密钥；固定编排实时调用工具，不是模型推理。
+[独立访客模式](docs/showcase.md)默认关闭。按下方准备依赖并打包后，执行 `python -X utf8 deploy/demo.py --showcase`，打开 [原版商城](http://localhost:5183/) 点「一键体验」，或直接打开 [只读运营后台](http://localhost:5183/admin/)。两端共用临时 DEMO 身份，与普通站数据隔离；可试用真实 Java 工具，暂不调用外部模型。
 
 ## 快速启动
 

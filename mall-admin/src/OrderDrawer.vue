@@ -37,7 +37,7 @@
           <b>{{ ['待审核','已退款','已拒绝'][Number(item.decision)] }} · {{ money(item.amount) }}</b>
           <p>{{ time(item.created) }} · 申请时{{ states[Number(item.priorStatus)] }}</p>
           <div>申请原因：{{ item.reason }}</div>
-          <template v-if="Number(item.decision)===0 && mode!=='shipments'">
+          <template v-if="!auth.demo && Number(item.decision)===0 && mode!=='shipments'">
             <el-input v-model.trim="reply" type="textarea" :rows="3" maxlength="300" show-word-limit placeholder="填写回复，拒绝时必填" />
             <el-checkbox v-if="Number(item.priorStatus)!==1" v-model="returned">已收到退货，并确认可以入库</el-checkbox>
             <div class="decide">
@@ -74,15 +74,18 @@ const show = ref(false)
 const order = ref(null), items = ref([]), address = ref({}), sending = ref(false)
 const detail = ref({shipments:[],refunds:[]}), shipment = ref({}), returned = ref(false), reply = ref('')
 const time = value => String(value).replace('T',' ').slice(0,19)
-const canShip = computed(() => auth.role!=='SUPPORT' && props.mode !== 'refunds' && order.value?.status===1)
+const canShip = computed(() => !auth.demo && auth.role!=='SUPPORT' && props.mode !== 'refunds' && order.value?.status===1)
 const title = computed(() => props.mode==='refunds' ? '退款申请详情' : props.mode==='shipments' ? '物流详情' : '订单详情')
 let latest = 0
 async function view(row) {
   const current = ++latest
-  const [goods, fulfillment] = await Promise.all([
-    api.get(`/admin/orders/${row.id}/items`),
-    api.get(`/admin/orders/${row.orderNo}/fulfillment`)
-  ])
+  // 演示身份复用买家订单详情，由服务端校验归属。
+  const [goods, fulfillment] = auth.demo
+    ? await api.get(`/orders/${row.orderNo}`).then(data => [data.items, data.fulfillment])
+    : await Promise.all([
+        api.get(`/admin/orders/${row.id}/items`),
+        api.get(`/admin/orders/${row.orderNo}/fulfillment`)
+      ])
   if (current !== latest) return
   if (props.mode === 'refunds') {
     fulfillment.refunds = fulfillment.refunds.filter(item => item.id === row.refundId)

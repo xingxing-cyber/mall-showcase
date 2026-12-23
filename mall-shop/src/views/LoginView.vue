@@ -7,9 +7,14 @@
       </aside>
       <section class="login-card">
         <router-link class="back" to="/"><el-icon><ArrowLeft /></el-icon>返回商城</router-link>
-        <h1>{{ tab === 'login' ? '欢迎回来' : '创建新账号' }}</h1>
-        <p>{{ tab === 'login' ? '登录后可查看购物车、订单和客服消息' : '注册后将自动登录'+brand.name }}</p>
-        <el-tabs v-model="tab" stretch>
+        <template v-if="demo">
+          <h1>{{ route.query.admin === '1' ? '体验管理后台' : '体验商城' }}</h1>
+          <p>无需注册。演示账号可使用 1 小时，商城和只读后台共用同一份示例订单。不会产生真实交易，请勿填写个人信息。</p>
+          <el-button type="primary" size="large" style="width:100%" :loading="loading" @click="enterDemo">一键体验</el-button>
+        </template>
+        <h1 v-else>{{ tab === 'login' ? '欢迎回来' : '创建新账号' }}</h1>
+        <p v-if="!demo">{{ tab === 'login' ? '登录后可查看购物车、订单和客服消息' : '注册后将自动登录'+brand.name }}</p>
+        <el-tabs v-if="!demo" v-model="tab" stretch>
           <!-- 登录 -->
           <el-tab-pane label="登录" name="login">
             <el-form ref="loginRef" :model="loginForm" :rules="loginRules" label-position="top">
@@ -75,6 +80,7 @@
 </template>
 
 <script setup>
+import { demo } from '@/demo'
 import { brand } from '@/brand'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { ref, reactive } from 'vue'
@@ -112,6 +118,17 @@ const regRules = {
     { required: true, message: '请输入密码', trigger: 'blur' },
     { min: 6, max: 32, message: '长度 6-32 位', trigger: 'blur' }
   ]
+}
+
+async function enterDemo() {
+  if (loading.value) return
+  loading.value = true
+  try {
+    await user.enterDemo()
+    if (route.query.admin === '1') location.replace('/admin/')
+    else await afterLogin()
+  } catch { /* 请求拦截器已提示 */ }
+  finally { loading.value = false }
 }
 
 async function afterLogin() {

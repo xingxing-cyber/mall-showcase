@@ -6,7 +6,7 @@
 
 | 方式 | 配置来源 | 商城 / 后台 | 数据位置 |
 | --- | --- | --- | --- |
-| Windows 访客体验 | [独立作品站](showcase.md)，`deploy/demo.py --showcase` | 5183 / 5184 | `.mall-showcase/`，过期访客定期回收 |
+| Windows 访客体验 | [独立作品站](showcase.md)，`deploy/demo.py --showcase` | 5183 / 5183/admin/（内部转发 5184） | `.mall-showcase/`，过期访客定期回收 |
 | Windows 本地演示 | `deploy/demo.py` 创建独立配置，以 `prod` 启动 Java | 5173 / 5174 | `.mall-demo/`，停止后保留 |
 | Compose | 根目录 `.env` 注入容器，Java 使用 `prod` | 8088 / 8088，后台路径 `/admin/` | 命名卷，升级前备份 |
 | 手动开发 | 启动进程的环境变量，默认 `dev` | 5173 / 5174 | 自备 MySQL / Redis |

@@ -3,7 +3,7 @@
     <header>
       <h1 class="page-title">消息中心</h1>
       <div><el-button text :disabled="busy || loading" @click="refresh">刷新</el-button>
-        <el-button text type="primary" :disabled="!inbox.unread || busy" @click="mark()">全部已读</el-button></div>
+        <el-button v-if="!demo" text type="primary" :disabled="!inbox.unread || busy" @click="mark()">全部已读</el-button></div>
     </header>
     <el-tabs v-model="tab" @tab-change="load(1)">
       <el-tab-pane label="全部消息" name="all" />
@@ -21,8 +21,8 @@
         <div class="actions">
           <el-button v-if="row.kind==='coupon'" link type="primary" :disabled="busy" @click="openLink(row)">查看我的优惠券 →</el-button>
           <el-button v-if="row.orderNo" link type="primary" :disabled="busy" @click="openLink(row)">查看订单 {{ row.orderNo }} →</el-button>
-          <el-button v-if="!row.readAt" link :disabled="busy" @click="mark(row)">标为已读</el-button>
-          <small v-else>已读</small>
+          <el-button v-if="!demo && !row.readAt" link :disabled="busy" @click="mark(row)">标为已读</el-button>
+          <small v-else-if="row.readAt">已读</small>
         </div>
       </div>
     </article>
@@ -30,6 +30,7 @@
   </div>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { onMounted,onUnmounted,ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Ticket, Bell, Van, RefreshLeft } from '@element-plus/icons-vue'
@@ -63,7 +64,7 @@ async function mark(row) {
   } catch { /* 已提示 */ } finally { busy.value=false }
 }
 async function openLink(row) {
-  if (!row.readAt) await mark(row)
+  if (!demo && !row.readAt) await mark(row)
   router.push(row.kind==='coupon' ? '/coupons?mine=1' : `/orders/${row.orderNo}`)
 }
 function refresh() {

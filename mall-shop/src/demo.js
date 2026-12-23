@@ -5,5 +5,3 @@ export async function loadMode() {
   if (status.code!==0 || typeof status.data!=='boolean') throw new Error('无法确认站点模式')
   demo = status.data
 }
-export const previewUrl = import.meta.env.DEV && location.port==='5183'
-  ? `${location.protocol}//${location.hostname}:5184/admin/` : '/admin/'

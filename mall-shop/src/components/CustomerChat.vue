@@ -71,7 +71,7 @@
       <div class="bottom">
         <nav aria-label="快捷入口">
           <button @click="go('/orders')"><el-icon><Tickets /></el-icon>我的订单</button>
-          <button v-if="demo" @click="go('/showcase')">导购试算</button>
+          <button v-if="demo" @click="go('/guide-demo')">导购试算</button>
           <button v-else :disabled="busy" @click="ask('怎么申请退款？')"><el-icon><RefreshLeft /></el-icon>退款售后</button>
           <button @click="go('/coupons?mine=1')"><el-icon><Ticket /></el-icon>我的优惠券</button>
           <button @click="go('/cart')"><el-icon><ShoppingCart /></el-icon>购物车</button>

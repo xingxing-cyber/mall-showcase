@@ -10,7 +10,7 @@
     <nav aria-label="个人中心栏目">
       <router-link v-for="(label,key) in tabs" :key="key" :to="{ name:'account', query:{ tab:key } }" :class="{ selected:key===tab }">{{ label }}</router-link>
       <router-link to="/benefits">会员与积分</router-link>
-      <router-link to="/coupons">领券中心</router-link>
+      <router-link to="/coupons">{{ demo ? '我的券' : '领券中心' }}</router-link>
     </nav>
     <el-card v-if="tab==='profile'" shadow="never">
       <template #header><div class="heading">我的订单 <router-link to="/orders">全部订单 →</router-link></div></template>

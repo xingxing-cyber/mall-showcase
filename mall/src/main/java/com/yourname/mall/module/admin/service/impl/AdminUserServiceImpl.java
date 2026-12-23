@@ -10,6 +10,7 @@ import com.yourname.mall.module.admin.service.OperationLog;
 import com.yourname.mall.module.benefit.service.BenefitService;
 import com.yourname.mall.module.user.service.AccountVersion;
 
+import com.yourname.mall.module.demo.service.DemoScope;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,19 +22,20 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminUserServiceImpl implements AdminUserService {
     private final AdminUserMapper mapper;
+    private final DemoScope scope;
     private final AccountVersion versions;
     private final OperationLog logs;
 
     @Override
     public PageResult<Map<String,Object>> list(String keyword, int pageNo) {
-        var page = PageResult.of(mapper.buyers(PageResult.request(pageNo),"%"+keyword.strip()+"%"));
+        var page = PageResult.of(mapper.buyers(PageResult.request(pageNo),"%"+keyword.strip()+"%",scope.buyer()));
         page.records().forEach(row -> row.put("tier",BenefitService.tier(((Number)row.get("growth")).longValue())));
         return page;
     }
 
     @Override
     public List<Map<String,Object>> export(String keyword) {
-        return PageResult.export(mapper.buyers(PageResult.exportRequest(),"%"+keyword.strip()+"%"));
+        return PageResult.export(mapper.buyers(PageResult.exportRequest(),"%"+keyword.strip()+"%",scope.buyer()));
     }
 
     @Override

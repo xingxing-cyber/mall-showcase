@@ -180,7 +180,7 @@ def start():
             time.sleep(1)
         else:
             raise RuntimeError(f'商城未就绪，请确认已打包最新 JAR，并查看 {DATA / "app.log"}')
-        print(f'商城 http://localhost:{SHOP}/     后台 http://localhost:{ADMIN}/admin/')
+        print(f'商城 http://localhost:{SHOP}/     后台 http://localhost:{SHOP if SHOWCASE else ADMIN}/admin/')
         print('请保持此窗口运行。停止：python deploy/demo.py --showcase --stop' if SHOWCASE else '请保持此窗口运行。可双击“停止商城.cmd”结束演示。')
         while not STOP.exists():
             for name,proc in children.items():

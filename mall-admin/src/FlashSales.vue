@@ -3,11 +3,11 @@
     <div class="tools">
       <div><h2>限时秒杀</h2><p>名额与普通订单共享商品库存。每人每场限一单，活动价包邮。</p></div>
       <el-button class="end" :loading="loading" @click="load(page)">刷新</el-button>
-      <el-button type="primary" :icon="Plus" @click="open">新建活动</el-button>
+      <el-button v-if="!$demo" type="primary" :icon="Plus" @click="open">新建活动</el-button>
     </div>
     <el-skeleton v-if="loading" animated :rows="4" />
     <el-empty v-else-if="!board" description="活动加载失败"><el-button @click="load(page)">重试</el-button></el-empty>
-    <el-empty v-else-if="!board.total" description="暂无活动，选择一个在售规格开始吧" />
+    <el-empty v-else-if="!board.total" :description="$demo ? '暂无活动' : '暂无活动，选择一个在售规格开始吧'" />
     <template v-else>
       <div class="record labels"><span>活动 / 商品</span><span>秒杀价</span><span>开始 / 结束</span><span>名额与订单</span><span>状态</span><span>操作</span></div>
       <div v-for="r in board.records" :key="r.id" class="record">
@@ -16,7 +16,7 @@
         <div>{{ stamp(r.startsAt) }}<small>至 {{ stamp(r.endsAt) }}</small></div>
         <div>剩余 {{ r.remaining }} / {{ r.quota }}<small>排队 {{ r.queued }} · 有效订单 {{ r.quota-r.remaining-r.queued }} · 失败 {{ r.failed }}</small></div>
         <div><span class="status" :class="{good:state(r)==='进行中',pending:state(r)==='待开始',alert:state(r)==='规格不可售'}">{{ state(r) }}</span></div>
-        <div><el-button v-if="!ended(r)" type="danger" link :disabled="saving" @click="stop(r)">停止</el-button><span v-else>—</span></div>
+        <div><el-button v-if="!$demo && !ended(r)" type="danger" link :disabled="saving" @click="stop(r)">停止</el-button><span v-else>—</span></div>
       </div>
       <el-pagination hide-on-single-page :current-page="page" :page-size="12" :total="board.total" layout="prev,pager,next" @current-change="load" />
     </template>

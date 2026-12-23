@@ -1,4 +1,4 @@
-import { loadMode } from './demo'
+import { demo, loadMode } from './demo'
 import { loadBrand } from './brand'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -22,6 +22,13 @@ window.addEventListener('mall:expired', () => {
 app.use(ElementPlus, { locale: zhCn })
 loadBrand()
 loadMode().then(() => {
+  if (demo) {
+    const session = useUserStore()
+    if (session.user?.role !== 'DEMO') session.logout()
+    window.addEventListener('storage', event => {
+      if (event.key === 'mall_token' && event.newValue !== (session.token || null)) location.reload()
+    })
+  }
   app.use(router)
   app.mount('#app')
 }, () => {

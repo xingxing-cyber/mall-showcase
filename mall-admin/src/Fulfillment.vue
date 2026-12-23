@@ -26,7 +26,7 @@
         <span v-if="refunds" role="cell" class="status" :class="['pending','good','alert'][row.decision]">{{ tabs[Number(row.decision)+1] }}</span>
         <span v-else role="cell" class="status" :class="row.status===1?'pending':'good'">{{ row.status===1?'待发货':'已发货' }}</span>
         <div role="cell" class="actions">
-          <el-button type="primary" link @click="drawer.view(row)">{{ refunds ? (row.decision===0 ? '审核退款' : '查看记录') : (row.status===1 ? '填写运单' : '查看物流') }}</el-button>
+          <el-button type="primary" link @click="drawer.view(row)">{{ $demo ? '查看详情' : refunds ? (row.decision===0 ? '审核退款' : '查看记录') : (row.status===1 ? '填写运单' : '查看物流') }}</el-button>
         </div>
       </div>
     </div>
