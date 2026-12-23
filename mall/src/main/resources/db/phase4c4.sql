@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- C4: one durable, owner-bound decision per verified quotation. No model-supplied action IDs.
 CREATE TABLE IF NOT EXISTS ai_cart_plan (
   id BIGINT PRIMARY KEY,

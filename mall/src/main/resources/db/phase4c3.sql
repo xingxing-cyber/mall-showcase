@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- C3: explicit opt-in for one exact release. Existing agents stay private.
 CREATE TABLE IF NOT EXISTS ai_agent_store (
   agent_id BIGINT PRIMARY KEY,

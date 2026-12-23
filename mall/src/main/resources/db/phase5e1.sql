@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- The order transaction only appends an event. RabbitMQ receives the random event ID, never the body.
 CREATE TABLE IF NOT EXISTS message_outbox (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,

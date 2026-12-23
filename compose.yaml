@@ -8,6 +8,7 @@ services:
       MYSQL_USER: mall_app
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     volumes:
       - mall-db:/var/lib/mysql
       - ./mall/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-mall.sql:ro
@@ -80,6 +81,7 @@ services:
       MALL_GUARD_PARALLEL: ${MALL_GUARD_PARALLEL:-6}
       MALL_GUARD_PERSONAL: ${MALL_GUARD_PERSONAL:-1}
       MALL_DEMO_ENABLED: ${MALL_DEMO_ENABLED:-false}
+      MALL_DEMO_SEED_PRODUCTS: ${MALL_DEMO_SEED_PRODUCTS:-false}
       MALL_GUARD_OUTBOUND: ${MALL_GUARD_OUTBOUND:-600}
       AI_API_KEY: ${AI_API_KEY:-disabled}
       AI_BASE_URL: ${AI_BASE_URL:-https://unconfigured.invalid}

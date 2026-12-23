@@ -27,7 +27,7 @@
           <div class="line"><span>已选商品</span><b>{{ checkedCount }} 件</b></div>
           <div class="line total"><span>优惠前合计</span><span class="price">{{ checkedAmount }}</span></div>
           <el-button type="primary" size="large" :disabled="checkedCount === 0" :loading="submitting" @click="onCheckout">
-            {{ demo ? '结算试算' : '去结算' }}
+            {{ demo ? '去下演示订单' : '去结算' }}
           </el-button>
         </aside>
       </div>
@@ -103,7 +103,7 @@ async function onCheckout() {
       idempotentToken: token
     })
     await cart.load()
-    ElMessage.success('下单成功')
+    ElMessage.success(demo ? '演示订单已提交，不支持支付调用' : '下单成功')
     router.push({ name: 'order-detail', params: { orderNo: order.orderNo } })
   } catch {
     /* 拦截器已提示（如库存不足） */

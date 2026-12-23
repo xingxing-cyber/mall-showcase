@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- B2：每库一个当前索引，重建时更换索引 ID；NULL 表示已确认但尚未处理的片段。
 CREATE TABLE IF NOT EXISTS knowledge_index (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,

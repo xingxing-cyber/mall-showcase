@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 第四阶段 A：就地扩展原模型行，保留已保存的地址、启停状态和密文。1 号为可恢复的启动配置。
 SET @model_ddl = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE()
     AND table_name='ai_settings' AND column_name='managed'), 'DO 0',

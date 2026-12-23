@@ -52,6 +52,7 @@ mybatis-plus:
 mall:
   demo:
     enabled: ${MALL_DEMO_ENABLED:false}
+    seed-products: ${MALL_DEMO_SEED_PRODUCTS:false}
   jwt:
     secret: ${JWT_SECRET:mall-dev-secret-key-change-me-in-production-32bytes-min}
     expire-seconds: 604800   # 7 天

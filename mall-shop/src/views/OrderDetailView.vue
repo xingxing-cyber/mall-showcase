@@ -14,8 +14,9 @@
         :sub-title="statusTip"
       >
         <template #extra>
+          <el-alert v-if="demo && order.status === 0" class="demo-payment-note" type="info" :closable="false" show-icon title="当前为演示模式，不支持支付调用；此订单仅用于展示，不会真实扣款或发货。" />
           <!-- ★ 待支付倒计时 -->
-          <div v-if="order.status === 0 && order.remainSeconds > 0" class="detail-countdown">
+          <div v-if="!demo && order.status === 0 && order.remainSeconds > 0" class="detail-countdown">
             <span>请在</span>
             <Countdown
               :seconds="order.remainSeconds"
@@ -207,7 +208,7 @@ const resultIcon = computed(() => {
 })
 
 const statusTip = computed(() => {
-  if (demo) return '示例物流与地址均为虚构，订单仅供查看。'
+  if (demo) return order.value?.status === 0 ? '演示订单已提交，当前为演示模式，不支持支付调用。' : '示例物流与地址均为虚构。'
   return {
     0: '请尽快完成支付，超时订单将自动取消',
     1: '商家正在备货中',
@@ -315,6 +316,7 @@ onMounted(load)
 .block, .el-result { margin-bottom: 20px; }
 .el-result { background: linear-gradient(115deg,#f1f5ff,#f6f9ff); padding: 26px 16px; border-radius: var(--radius); }
 .el-result :deep(.el-result__extra) { margin-top: 16px; }
+.demo-payment-note { max-width:620px; margin:0 auto 16px }
 .detail-countdown { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; font-size: 14px; color: var(--muted); margin-bottom: 16px; }
 .action-row { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; }
 .el-descriptions { overflow-wrap: anywhere; }

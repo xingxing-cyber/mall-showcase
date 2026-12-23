@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" :title="demo ? '结算试算 · 不会创建订单' : '确认订单'" width="min(560px, 94vw)" top="6vh" @closed="finish(null)" :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
+  <el-dialog v-model="visible" :title="demo ? '确认演示订单' : '确认订单'" width="min(560px, 94vw)" top="6vh" @closed="finish(null)" :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
     <div v-for="a in rows" :key="a.id" class="address">
       <el-radio v-model="selected" :value="a.id" @change="editing = false">
         <strong>{{ a.receiver }} · {{ a.phone }}</strong><br>
@@ -15,6 +15,7 @@
         <el-input v-model.trim="form[key]" :maxlength="key === 'detail' ? 255 : 50" />
       </el-form-item>
     </el-form>
+    <el-alert v-if="demo" class="demo-note" type="info" :closable="false" show-icon title="当前为演示模式，可提交演示订单；不支持支付调用，不会发生真实扣款或发货。" />
     <section class="checkout" v-if="quote">
       <div class="line"><b>商品总额</b><b>¥{{ money(quote.totalAmount) }}</b></div>
       <div class="line"><span>{{ quote.tier }}</span><span>{{ quote.memberDiscount ? '−¥'+money(quote.memberDiscount) : '暂无会员折扣' }}</span></div>
@@ -35,8 +36,8 @@
       <el-button v-if="failed" type="primary" link @click="selectCoupon(null)">清空优惠并重新试算</el-button>
     </section>
     <template #footer>
-      <el-button @click="visible = false" :disabled="saving">{{ demo ? '完成' : '取消' }}</el-button>
-      <el-button v-if="!demo" type="primary" :loading="saving" :disabled="calculating || failed || !quote" @click="submit">{{ editing ? '保存地址并下单' : '确认下单' }}</el-button>
+      <el-button @click="visible = false" :disabled="saving">{{ demo ? '返回购物车' : '取消' }}</el-button>
+      <el-button type="primary" :loading="saving" :disabled="calculating || failed || !quote || !selected" @click="submit">{{ demo ? '提交演示订单' : (editing ? '保存地址并下单' : '确认下单') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -93,6 +94,7 @@ async function remove(id) {
 }
 async function submit() {
   if (calculating.value || failed.value || saving.value || !quote.value) return
+  if (demo) return finish(selected.value)
   if (!editing.value) return finish(selected.value)
   if (Object.keys(labels).some(k => !form.value[k])) return ElMessage.warning('请完整填写收货信息')
   saving.value = true
@@ -107,6 +109,7 @@ defineExpose({ choose })
 .address :deep(.el-radio__label) { white-space:normal; line-height:1.7; overflow-wrap:anywhere }
 .el-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px }
 .el-form-item:last-child { grid-column:1/-1 }
+.demo-note { margin-top:16px }
 .checkout { background:var(--soft); padding:16px; border-radius:14px; margin-top:16px; display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
 .line { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap }
 .due { border-top:1px solid var(--line); padding-top:12px; font-size:16px }

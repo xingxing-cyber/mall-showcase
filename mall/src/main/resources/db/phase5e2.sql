@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 活动名额不是独立的 SKU 库存。held = 排队中 + 未取消且未退款的订单。
 CREATE TABLE IF NOT EXISTS flash_sale (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,

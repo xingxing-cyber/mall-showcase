@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- B3：只发布管理员明确批准的索引版本。重建索引时撤销旧版本，需重新确认。
 CREATE TABLE IF NOT EXISTS ai_rag_config (
   id TINYINT PRIMARY KEY,

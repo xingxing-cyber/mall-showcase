@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- C1: drafts are mutable, releases are append-only. No credentials or copies of knowledge documents.
 CREATE TABLE IF NOT EXISTS ai_agent (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,

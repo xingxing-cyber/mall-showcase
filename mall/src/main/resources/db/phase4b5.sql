@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- B5：只关联本轮实际查到的 SKU 或本人订单，读取卡片时重新核对可见性。
 CREATE TABLE IF NOT EXISTS ai_chat_card (
   message_id BIGINT NOT NULL,

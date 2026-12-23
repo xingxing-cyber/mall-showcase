@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 第一阶段增量脚本：在当前商城库执行，保留旧表和数据，可重复运行。
 CREATE TABLE IF NOT EXISTS account_version (
     user_id BIGINT PRIMARY KEY, version BIGINT NOT NULL DEFAULT 0

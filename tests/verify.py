@@ -29,6 +29,8 @@ def check_config():
     if manual != files:
         raise ValueError('Manual upgrade instructions differ from deploy/migrations.py')
     template = (ROOT / '.env.example').read_text(encoding='utf-8')
+    if 'MALL_DEMO_SEED_PRODUCTS: ${MALL_DEMO_SEED_PRODUCTS:-false}' not in compose:
+        raise ValueError('Compose must expose the opt-in showcase product seed flag')
     compose += (ROOT / 'compose.rabbit.yaml').read_text(encoding='utf-8')
     keys = re.findall(r'(?m)^([A-Z_0-9]+)=', template)
     used = set(re.findall(r'\$\{([A-Z_0-9]+)[:}]', compose))

@@ -1,10 +1,11 @@
 <template>
-  <button class="launcher" aria-label="智能客服" @click="open">
-    <el-icon :size="23"><Service /></el-icon><span>智能客服</span>
+  <button class="launcher" :aria-label="demo ? 'AI 智能客服，每日最多 20 次' : '智能客服'" :title="demo ? '演示 AI 每个账号每天最多 20 轮' : '在线咨询'" @click="open">
+    <span class="launcher-icon"><el-icon :size="20"><Service /></el-icon></span>
+    <span class="launcher-copy"><b>智能客服</b><small v-if="demo">演示体验 · 每天最多 20 轮</small><small v-else>AI 在线咨询</small></span>
   </button>
   <el-drawer append-to-body v-model="visible" size="min(490px,100vw)" class="chat-drawer" @close="abort" @opened="scroll(true)">
     <template #header="{ titleId }">
-      <h2 :id="titleId"><img :src="brand.logo" alt=""><span>{{ brand.name }}客服</span><small>{{ demo ? '本地查单' : 'AI 助手' }}</small></h2>
+      <h2 :id="titleId"><img :src="brand.logo" alt=""><span>{{ brand.name }}客服</span><small>{{ demo ? 'AI 演示 · 每日 20 次' : 'AI 助手' }}</small></h2>
     </template>
     <div class="chat">
       <div class="bar sessions">
@@ -28,7 +29,7 @@
         <div v-else-if="!messages.length" class="welcome">
           <div class="avatar"><el-icon :size="32"><Service /></el-icon></div>
           <h3>{{ guide?'想搭配哪些商品？':'你好，想了解什么？' }}</h3>
-          <p v-if="demo">仅查询自己的示例订单，不调用外部模型。请勿输入个人信息。</p>
+          <p v-if="demo">每个演示账号每天最多与真实 AI 对话 20 轮，北京时间零点重置。查订单使用本地演示数据，不消耗 AI 次数。请勿输入个人信息。</p>
           <p v-else>{{ guide?'告诉我商品、数量和总预算，我会查库存、算运费。':'告诉我你的预算，或从下面的问题开始。' }}</p>
           <button v-for="item in (guide ? guideStarters : starters)" :key="item.text" @click="ask(item.text)">
             <el-icon :size="19"><component :is="item.icon" /></el-icon>{{ item.text }}<el-icon><Right /></el-icon>
@@ -135,7 +136,6 @@ function switchMode() {
 const quota=ref(null)
 let quotaLoad=0
 async function loadQuota(){
-  if (demo) return
   const id=++quotaLoad, token=user.token
   if (!token) return
   const result=await request.get('/ai/quota').catch(()=>null)
@@ -229,8 +229,13 @@ async function ask(message) {
 }
 </script>
 <style scoped>
-.launcher { position:fixed; right:24px; bottom:26px; z-index:50; display:flex; align-items:center; gap:8px; background:var(--accent); color:white; padding:13px 19px; border-radius:28px; font-size:15px; font-weight:600; box-shadow:0 6px 22px #1d4ae335; transition:transform .2s }
-.launcher:hover { transform:translateY(-3px) }
+.launcher { position:fixed; right:24px; bottom:26px; z-index:50; display:flex; align-items:center; gap:11px; min-width:206px; min-height:62px; padding:9px 16px; border:1px solid #e8ebf3; border-radius:18px; background:#fff; color:var(--ink); font-size:14px; text-align:left; box-shadow:0 8px 28px #18264a1c; transition:border-color .16s ease,box-shadow .16s ease }
+.launcher:hover { border-color:#cbd6ff; box-shadow:0 10px 30px #18264a26 }
+.launcher:focus-visible { outline:3px solid #779dff; outline-offset:3px }
+.launcher-icon { display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:13px; background:var(--tint); color:var(--accent) }
+.launcher-copy { display:grid; gap:2px; text-align:left; line-height:1.3 }
+.launcher-copy b { color:var(--ink); font-size:14px; font-weight:650 }
+.launcher-copy small { color:var(--muted); font-size:11px; font-weight:450; white-space:nowrap }
 :global(.chat-drawer .el-drawer__header) { margin-bottom:0; padding:18px 20px 14px }
 :global(.chat-drawer .el-drawer__body) { min-height:0; padding:0; overflow:hidden }
 h2,.bar,.welcome button,nav,nav button,.suggestions button,.waiting { display:flex; align-items:center; gap:10px }
@@ -286,8 +291,12 @@ button:disabled { opacity:.6; cursor:not-allowed }
 @keyframes appear { from { opacity:0; transform:translateY(5px) } }
 @keyframes pulse { 0%,100% {opacity:.25} 50% {opacity:1; transform:translateY(-3px)} }
 @media (max-width:1020px) {
-  .launcher { position:static; background:none; color:var(--accent); box-shadow:none; padding:0 }
-  .launcher span { display:none }
+  .launcher { position:static; min-width:0; min-height:38px; gap:7px; padding:4px 9px; border:1px solid var(--line); border-radius:12px; box-shadow:none }
+  .launcher:hover { border-color:#cbd6ff; box-shadow:none }
+  .launcher-icon { width:28px; height:28px; border-radius:9px }
+  .launcher-copy { display:block; line-height:1.2 }
+  .launcher-copy b { font-size:13px }
+  .launcher-copy small { display:none }
 }
 @media (max-width:440px) {
   .feed,.bottom,.sessions { padding-inline:12px }

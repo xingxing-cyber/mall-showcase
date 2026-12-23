@@ -484,7 +484,7 @@ def run(tmp, jar=JAR, rabbit=False):
             def demoSql(sql):
                 return sp.check_output(client+['showcase','-NBr','-e',sql],text=True).strip()
             showcase=dict(env,SERVER_PORT='18393',MYSQL_DB='showcase',MALL_DEMO_ENABLED='true',
-                          MALL_DEMO_CLEANUP_MS='500',MALL_DELIVERY_RABBIT='false',LOGGING_FILE_NAME=str(tmp/'showcase.log'))
+                          MALL_DEMO_CLEANUP_MS='500',MALL_DEMO_AI_OUTBOUND='60',MALL_DELIVERY_RABBIT='false',LOGGING_FILE_NAME=str(tmp/'showcase.log'))
             calls=Model.requests
             launch('showcase-api',['java','-Xmx256m',*command[1:]],18393,showcase)
             def demo(path,*args,**kwargs): return call(path,*args,port=18393,**kwargs)
@@ -510,20 +510,34 @@ def run(tmp, jar=JAR, rabbit=False):
             assert demo('demo/replay?budget=6300',a,method='POST')['after']['overBudget']==98
             demo('cart/'+str(carts[0]['id']),a,method='DELETE')
             assert len(demo('cart',a))==1 and len(demo('cart',b))==2
+            address=demo('addresses',a)[0]
+            remaining=demo('cart',a)
+            order_quote=demo('orders/quote',a,dict(cartIds=','.join(str(x['id']) for x in remaining)))
+            submitted=demo('orders',a,dict(addressId=address['id'],cartIds=','.join(str(x['id']) for x in remaining),
+                                           expectedPayAmount=order_quote['payAmount'],idempotentToken='showcase-order-test'))
+            submitted_no=submitted['orderNo']
+            assert submitted['status']==0 and demo('orders/'+submitted_no,a)['status']==0 and demo('cart',a)==[]
+            blocked('pay/create',a,'POST',port=18393,status=403)
+            blocked('pay/callback',a,'POST',port=18393,status=403)
             turn=demo('ai/chat',a,dict(message='我现在有什么订单？'))
             assert no in turn['content'] and not demo('ai/sessions',b)
             demo('ai/sessions/'+turn['sessionKey']+'/messages',b,code=1004)
-            assert '演示环境' in demo('ai/chat',a,dict(message='推荐耳机'))['content'] and Model.requests==calls
+            assert '无线降噪耳机' in demo('ai/chat',a,dict(message='推荐耳机'))['content']
+            assert Model.requests>calls and demo('ai/quota',a)['limit']==20 and demo('ai/quota',a)['remaining']==19
+            assert demo('ai/quota',b)['remaining']==20
+            calls=Model.requests
             blocked('admin/orders')
             blocked('demo/tools')
             for path in ('admin/statistics','admin/statistics/period','admin/products','admin/products/1',
                          'admin/inventory','admin/banners','admin/announcements','admin/flash-sales',
                          'admin/product-cache','admin/protection','admin/orders/refunds'):
                 demo(path,a)
-            for path in ('admin/orders','admin/orders/shipments'):
-                orders=demo(path,a)
-                assert orders['total']==1 and orders['records'][0]['orderNo']==no
-                assert no not in str(demo(path,b))
+            orders=demo('admin/orders',a)
+            assert orders['total']==2 and {row['orderNo'] for row in orders['records']}=={no,submitted_no}
+            assert no not in str(demo('admin/orders',b)) and submitted_no not in str(demo('admin/orders',b))
+            shipments=demo('admin/orders/shipments',a)
+            assert shipments['total']==1 and shipments['records'][0]['orderNo']==no
+            assert no not in str(demo('admin/orders/shipments',b))
             users=demo('admin/users',a)
             assert users['total']==1 and users['records'][0]['id']==uid and two['user']['username'] not in str(users)
             coupons=demo('admin/coupons',a)
@@ -539,7 +553,7 @@ def run(tmp, jar=JAR, rabbit=False):
                                 ('admin/agents','GET'),('admin/agents/tools/test','POST'),('admin/staff','GET'),
                                 ('admin/product-cache/local','DELETE'),('admin/inventory','PUT'),('admin/users/1/orders','GET'),
                                 ('admin/orders/'+no+'/fulfillment','GET'),('admin/orders/1/items','GET'),
-                                ('admin/products','POST'),('orders','POST'),('pay/callback','POST'),
+                                ('admin/products','POST'),('pay/callback','POST'),
                                 ('orders/'+no+'/receive','PUT'),('addresses','POST'),('user/profile','PUT')]:
                 blocked(path,a,method,status=403)
             demoSql(f'UPDATE demo_guest SET expires_at=NOW()-INTERVAL 1 MINUTE WHERE user_id={uid}')
@@ -555,7 +569,7 @@ def run(tmp, jar=JAR, rabbit=False):
                 assert demoSql(f'SELECT COUNT(*) FROM {table}')=='1',table
             assert demoSql('SELECT COUNT(*) FROM ai_chat_message')=='0' and demo('user/info',b)==two['user']
             assert demoSql("SELECT COUNT(*) FROM `user` WHERE username='admin'")=='1'
-            print('PASS showcase: isolated guests, real offline tools, read-only admin, expiry and scoped cleanup')
+            print('PASS showcase: isolated guests, real capped model chat, real offline tools, read-only admin, demo order submission without payment, expiry and scoped cleanup')
             server.shutdown()
     except Exception:
         for file in tmp.glob('*.log'):

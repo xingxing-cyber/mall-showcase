@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 第四阶段 B1：原文件只保存在库内，删除知识库时一并清理文档与片段。
 CREATE TABLE IF NOT EXISTS knowledge_base (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,

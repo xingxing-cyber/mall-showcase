@@ -51,7 +51,7 @@ def load_ai_config(path):
         values['AI_BASE_URL'] = base
         return values
     except (ValueError, AttributeError):
-        sys.exit('请检查 .mall-demo/ai.json：三项需同时填写或同时留空，远程服务请使用 HTTPS 地址。')
+        sys.exit('请检查 '+str(path)+ '：三项需同时填写或同时留空，远程服务请使用 HTTPS 地址。')
 
 
 def start():
@@ -69,9 +69,9 @@ def start():
                 sys.exit(f'本机端口 {port} 已在使用。若商城已启动，直接访问 http://localhost:{SHOP}/ 即可。')
     STOP.unlink(missing_ok=True)
     ai_file = DATA / 'ai.json'
-    if not SHOWCASE and not ai_file.exists():
+    if not ai_file.exists():
         ai_file.write_text(json.dumps(dict(AI_BASE_URL='', AI_MODEL='', AI_API_KEY=''), indent=2) + '\n', encoding='utf-8')
-    ai = {} if SHOWCASE else load_ai_config(ai_file)
+    ai = load_ai_config(ai_file)
     db = DATA / 'mysql'
     config = DATA / 'local.json'
     if not config.exists():
@@ -89,7 +89,8 @@ def start():
                MYSQL_PASSWORD=keys['db'], REDIS_HOST=HOST, REDIS_PORT=str(REDIS), REDIS_PASSWORD=keys['redis'],
                MALL_ADMIN_PASSWORD=admin.read_text(encoding='ascii').strip(), JWT_SECRET=keys['jwt'],
                MALL_PAY_SECRET=keys['pay'], SPRING_PROFILES_ACTIVE='prod', SERVER_ADDRESS=HOST,
-               SERVER_PORT=str(API), MALL_DEMO_ENABLED=str(SHOWCASE).lower(), LOGGING_FILE_NAME=str(DATA / 'app.log'))
+               SERVER_PORT=str(API), MALL_DEMO_ENABLED=str(SHOWCASE).lower(),
+               MALL_DEMO_SEED_PRODUCTS=str(SHOWCASE).lower(), LOGGING_FILE_NAME=str(DATA / 'app.log'))
     # Only forward the documented numeric guard settings, not unrelated deployment variables.
     for key in ['MALL_AI_REQUESTS_PER_MINUTE'] + ['MALL_GUARD_'+name for name in (
             'LOGIN','REGISTER','READ','WRITE','ORDER','FLASH','CALLBACK','PROBE','DAILY','OUTBOUND','PARALLEL','PERSONAL')]:
@@ -158,7 +159,8 @@ def start():
         redis.write_text(f"bind {HOST}\nport {REDIS}\nrequirepass {keys['redis']}\nsave \"\"\nmaxmemory 64mb\n",encoding='ascii')
         launch('redis', ['redis-server',str(redis)], REDIS)
         if SHOWCASE:
-            print('作品演示模式：独立数据库，已关闭外部模型调用。')
+            print('作品演示模式：真实 AI 可用；每个访客每日最多 20 轮，全站最多 60 次模型外呼。')
+            print('仅对独立数据库外呼；API 密钥来自 .mall-showcase/ai.json，不输出到日志。')
         else:
             print(('已读取客服启动配置。' if ai else '未提供客服启动配置。') + '如已在后台保存配置，以后台为准。')
         print('正在启动商城后端…')

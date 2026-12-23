@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 第二阶段 B：只增表，不追溯旧订单，也不向现有用户自动发券。
 CREATE TABLE IF NOT EXISTS coupon_campaign (
   id BIGINT AUTO_INCREMENT PRIMARY KEY, title VARCHAR(60) NOT NULL,

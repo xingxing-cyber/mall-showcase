@@ -83,7 +83,7 @@ public class SecurityConfig {
                                     "/api/addresses","/api/coupons","/api/benefits","/api/messages","/api/messages/unread",
                                     "/api/ai/quota","/api/ai/sessions","/api/ai/sessions/*/messages","/api/ai/guides").hasRole("DEMO")
                             .requestMatchers(HttpMethod.POST,"/api/demo/replay","/api/demo/tools/test","/api/cart","/api/orders/quote",
-                                    "/api/ai/chat","/api/ai/chat/stream").hasRole("DEMO")
+                                    "/api/ai/chat","/api/ai/chat/stream","/api/orders").hasRole("DEMO")
                             .requestMatchers(HttpMethod.PUT,"/api/cart/*","/api/cart/*/checked","/api/user/favorites/*",
                                     "/api/user/history/*").hasRole("DEMO")
                             .requestMatchers(HttpMethod.DELETE,"/api/cart/*","/api/user/favorites/*","/api/user/history/*",

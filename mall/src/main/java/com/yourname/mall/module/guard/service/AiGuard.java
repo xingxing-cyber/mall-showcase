@@ -35,9 +35,11 @@ public class AiGuard {
 
     @org.springframework.beans.factory.annotation.Value("${mall.demo.enabled:false}")
     private boolean demo;
+    @Value("${mall.demo.ai.outbound:60}") private int demoOutbound;
     @PostConstruct void validate() {
-        if (demo) outbound=0;
-        if (daily<0 || outbound<0 || personal<1 || parallel<1)
+        // 临时演示身份固定为每天 20 轮；另设所有访客共享的外呼封顶，保护提供方账户。
+        if (demo) { daily=20; outbound=demoOutbound; }
+        if (daily<0 || outbound<0 || (demo && outbound<1) || personal<1 || parallel<1)
             throw new IllegalArgumentException("AI 日额度不能为负，并发上限必须为正数");
     }
 
@@ -110,7 +112,7 @@ public class AiGuard {
 
     private GuardException dailyLimit(Day day,boolean user) {
         exhausted.increment();
-        return new GuardException(ResultCode.AI_DAILY_LIMIT,(user ? "您今天的 AI 提问次数" : "商城今天的模型调用额度")+
+        return new GuardException(ResultCode.AI_DAILY_LIMIT,(user && demo ? "此演示账号今天的 AI 对话次数（每日 20 轮）" : user ? "您今天的 AI 提问次数" : "商城今天的模型调用额度")+
                 "已用完，北京时间零点重置。仍可查询我的订单。",day.end-day.now);
     }
 

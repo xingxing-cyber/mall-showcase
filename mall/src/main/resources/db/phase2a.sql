@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 第二阶段 A：仅创建新表，升级已有商城时先执行 phase1.sql。
 CREATE TABLE IF NOT EXISTS home_banner (
   id BIGINT AUTO_INCREMENT PRIMARY KEY, spu_id BIGINT NOT NULL,

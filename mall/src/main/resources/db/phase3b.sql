@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 第三阶段 B：不改已有用户身份；超级管理员仍为保留账号 admin。
 CREATE TABLE IF NOT EXISTS staff_role (
     user_id BIGINT PRIMARY KEY, role_code VARCHAR(24) NOT NULL
