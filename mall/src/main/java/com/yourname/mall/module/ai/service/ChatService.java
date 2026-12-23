@@ -139,7 +139,7 @@ public class ChatService {
                 .publishOn(Schedulers.boundedElastic())
                 .map(done -> {
                     details.putAll(history.save(chat,question,done.text(),done.tokens(),false,
-                            RagService.Evidence.ABSENT,done.skuIds(),done.trace(),done.items()));
+                            RagService.Evidence.ABSENT,done.skuIds(),done.trace(),done.items(),done.events()));
                     answer.append(done.text());
                     return done.text();
                 });

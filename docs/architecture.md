@@ -102,3 +102,9 @@ flowchart LR
 ## 买家确认与购物车事务（C4）
 
 `AgentRunner` 返回试算明细 → `ChatHistory` 保存问答和 `ai_cart_plan` → 买家核对 [CartPlan.vue](../mall-shop/src/components/chat/CartPlan.vue) → `CartPlanController` → `CartPlanService` 锁定本人任务 → `CartService` 复核整组后写购物车 → 同事务落终态。只有应用确认接口能执行清单，不把它注册成模型工具。详见[加购确认和幂等](cart-confirmation.md)。
+
+## 导购执行追踪（C5）
+
+`AgentModel` 在调用结束时复用 `AiUsage` 的同一份计量数据。`AgentRunner` 按请求收集模型事件和实际执行过的工具事件。`ChatHistory` 在保存回复的事务内写入 `ai_agent_trace` 和 `ai_agent_execution`，后者通过外键随回复摘要删除。清单复核另存原清单编号，便于多次追问后查看同一次加购决定。
+
+后台通过 `ExecutionController → ExecutionService → ExecutionMapper` 分页查询，按当前时间计算待确认清单是否已过期。列表只返回摘要，详情返回有序事件。买家 SSE 和历史接口仍使用原摘要。详见[追踪使用说明](executions.md)。

@@ -38,6 +38,7 @@
           <el-button type="primary" plain size="small" @click="edit(row)">编辑草稿</el-button>
           <el-button v-if="row.changed" link type="primary" @click="publish(row)">发布</el-button>
           <el-button v-if="row.published" link @click="history=row">版本</el-button>
+          <router-link v-if="row.published" :to="{path:'/ai',query:{tab:'executions',agent:row.id}}">执行追踪</router-link>
           <el-button v-if="row.enabled" link :disabled="!!row.problems.length" @click="debug=row">调试</el-button>
           <el-button v-if="row.enabled" link :type="row.exposed?'warning':'primary'" :disabled="!row.exposed && !!row.problems.length" @click="storefront(row)">{{ row.exposed?'撤下导购':'开放给买家' }}</el-button>
           <el-button v-if="row.published" link :disabled="!row.enabled && !!row.problems.length" @click="toggle(row)">{{ row.enabled?'停用':'启用' }}</el-button>
@@ -116,6 +117,7 @@ onMounted(load)
 .bar,.actions { flex-wrap:wrap }
 .bar { margin:24px 0 20px; justify-content:space-between }
 .actions .el-button { margin:0 }
+.actions a { font-size:14px; color:var(--accent) }
 small,p,dt { font-size:13px; color:var(--muted); font-weight:400; line-height:1.65 }
 p { margin:6px 0 0; overflow-wrap:anywhere }
 h2 small { background:var(--tint); padding:2px 9px; border-radius:20px; color:var(--accent) }

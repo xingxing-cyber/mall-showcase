@@ -1065,6 +1065,32 @@ def agent_center(index_id, embedding_id):
     return path
 
 
+runs='admin/agents/executions'
+
+
+def execution_trace(result,guide):
+    mid=result['messageId']
+    path=f'{runs}/{mid}'
+    api(runs,code=401)
+    api(path,user,code=403)
+    api(runs,user,code=403)
+    api(runs+'/99999999',admin,code=1004)
+    api(runs+'?result=all',admin,code=1001)
+    api(runs+'?days=-1',admin,code=1001)
+    assert 'events' not in str(result)
+    data=api(path,admin)
+    assert data['agentId']==guide['id'] and data['version']==1 and data['reason']=='DONE' and not data['legacy'],data
+    assert data['totalTokens']==160 and data['rounds']==4 and data['tools']==4
+    assert [(e['kind'],e['round']) for e in data['events']]==[('MODEL',1),('TOOL',1),('TOOL',1),('MODEL',2),('TOOL',2),('MODEL',3),('TOOL',3),('MODEL',4)]
+    assert all(e['outcome']=='SUCCESS' and e['elapsedMs']>=0 for e in data['events'])
+    assert data['events'][0]['inputTokens']==30 and data['events'][0]['outputTokens']==10
+    assert not any(k in str(data) for k in ['private-guide','预算6500','mock-managed','endpoint','arguments','skuId','userId','sessionKey','snapshot'])
+    listing=api(f"{runs}?agent={guide['id']}&id={mid}&result=DONE&days=1&plan=PENDING",admin)
+    assert listing['total']==1 and not listing['records'][0].get('events'),listing
+    assert not api(f'{runs}?result=STOPPED&id={mid}',admin)['total']
+    print('PASS admin execution timeline, filters, permissions, usage and data minimization')
+
+
 def cart_plans(guide,toggle):
     # Run against a disposable fixture; no changes to demo inventory.
     product=dict(categoryId=11,name='组合文具',status=1,skus=[
@@ -1099,6 +1125,11 @@ def cart_plans(guide,toggle):
         assert list(pool.map(lambda _:decide(plan),range(6)))==['ADDED']*6
     assert decide(plan,'decline')=='ADDED' and cart()=={a:2,b:2}
     assert api(history,buyer)[-1]['cartPlan']['state']=='ADDED'
+    review=api(runs+'/'+str(follow['messageId']),admin)
+    assert review['reason']=='CART_REVIEW' and not review['events'] and review['totalTokens']==0
+    assert review['plan']['state']=='ADDED' and review['plan']['id']==plan['id'] and review['plan']['decided']
+    assert api(runs+'/'+str(plan['id']),admin)['plan']==review['plan']
+    assert api(runs+'?result=CART_REVIEW&plan=ADDED',admin)['total']==1
     assert ask(q['sessionKey'],'确认加购')['cartPlan']['state']=='ADDED' and cart()=={a:2,b:2}
     assert 'cartPlan' not in ask(text='帮我加入购物车')
     declined=ask()['cartPlan']
@@ -1133,6 +1164,7 @@ def cart_plans(guide,toggle):
     expired=ask()['cartPlan']
     assert 0 < expired['expiresAt']/1000-time.time() <= 5.1
     time.sleep(5.1)
+    assert api(runs+'?plan=EXPIRED&id='+str(expired['id']),admin)['total']==1
     assert api(url(expired),buyer)['state']=='EXPIRED' and decide(expired)=='EXPIRED' and not cart()
     revoked=ask()['cartPlan']
     toggle(4,False)
@@ -1170,6 +1202,7 @@ def guide_flow(index_id,private):
     try:
         api('admin/store',admin,dict(original,freight=6),'PUT')
         result=ask(question)
+        execution_trace(result,guide)
         trace=result['agent']
         assert trace['reason']=='DONE' and trace['rounds']==4 and len(trace['steps'])==4,result
         assert '6504' in result['content'] and '超出预算 ¥4' in result['content'] and '模型声称' not in result['content'],result
@@ -1182,6 +1215,7 @@ def guide_flow(index_id,private):
         assert 'agent' not in ask('我现在有什么订单',sessionKey=key)
         events=api('ai/chat/stream',buyer,dict(message='再看看耳机',guide=guide,sessionKey=key),stream=True)
         assert events.index('event:step')<events.index('event:delta')<events.index('event:meta')<events.index('event:done') and '"agent"' in events,events
+        assert 'events' not in events and 'events' not in api(history,buyer)[-1]
         assert ask('漏项'+question)['agent']['reason']=='NO_QUOTE'
         coupon=publish(title='导购重算优惠',threshold=6000)
         api(f'coupons/{coupon}/claim',buyer,{})
@@ -1194,7 +1228,20 @@ def guide_flow(index_id,private):
         for q,reason in [('越权','DENIED'),('伪造','UNVERIFIED'),('重复','REPEATED'),('无商品','NO_MATCH'),('无依据','NO_EVIDENCE'),('故障','MODEL_ERROR'),('试算耳机','NO_QUOTE')]:
             r=ask(q)
             assert r['agent']['reason']==reason and not r.get('products'),(q,r)
+        failure=next(r for r in api(runs+'?result=STOPPED',admin)['records'] if r['reason']=='MODEL_ERROR')
+        err=api(runs+'/'+str(failure['id']),admin)
+        assert err['events'][0]['outcome']=='FAILED' and err.get('totalTokens') is None and err.get('cost') is None
+        partial=ask('参数错误')
+        report=api(runs+'/'+str(partial['messageId']),admin)
+        assert report['reason']=='TOOL_ERROR' and len(report['events'])==3,report
+        start,tool,end=report['events']
+        assert tool['kind']=='TOOL' and tool['outcome']=='FAILED' and tool['code']==1001
+        assert start['totalTokens']==40 and end.get('totalTokens') is None
+        assert report.get('totalTokens') is None and report.get('cost') is None
         cart_plans(guide,toggle)
+        first=api(runs,admin)
+        second=api(runs+'?pageNo=2',admin)
+        assert first['total']==second['total']>15 and first['records'][-1]['id']>second['records'][0]['id']
         buyer=login('guidelimits')
         rev=6
         for limits,text,reason in [(dict(maxSteps=1),question,'STEP_LIMIT'),(dict(maxTokens=5),'耳机','TOKEN_LIMIT'),(dict(timeoutSeconds=1),'慢响应','TIMEOUT')]:
@@ -1216,7 +1263,10 @@ def guide_flow(index_id,private):
         api(path+'/publish',admin,dict(revision=rev+1))
         toggle(rev+2)
         guide['version']+=1
-        limited=ask('耳机')['agent']
+        charged=ask('耳机')
+        limited=charged['agent']
+        billed=api(runs+'/'+str(charged['messageId']),admin)
+        assert billed['cost']==1.5002 and billed['events'][0]['cost']==billed['cost'],billed
         assert limited['reason']=='COST_LIMIT' and not limited['steps'],limited
         rev+=3
         toggle(rev,False)

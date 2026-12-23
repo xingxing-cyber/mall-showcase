@@ -7,6 +7,7 @@ import com.yourname.mall.module.agent.dto.ToolCall;
 import com.yourname.mall.module.agent.service.AgentService.Binding;
 import com.yourname.mall.module.agent.vo.AgentCenter.Tool;
 import com.yourname.mall.module.agent.vo.AgentTrace;
+import com.yourname.mall.module.agent.vo.ExecutionEvent;
 import com.yourname.mall.module.ai.service.AgentModel;
 import com.yourname.mall.module.order.vo.SelectionItem;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +45,7 @@ public class AgentRunner {
     private static final Pattern COMBINATION = Pattern.compile("搭配|组合|一套");
     private static final Pattern QUOTE = Pattern.compile("加购|加入购物车|放入购物车|试算|搭配|组合|运费|总价|合计|预算|一共|实付|到手价");
 
-    public record Answer(String text, int tokens, List<Long> skuIds, AgentTrace trace, List<SelectionItem> items) {}
+    public record Answer(String text, int tokens, List<Long> skuIds, AgentTrace trace, List<SelectionItem> items, List<ExecutionEvent> events) {}
     private record Signature(String name, JsonNode args) {}
     private record Call(String id, ToolCall request) {}
     private static final class Stop extends RuntimeException {
@@ -65,6 +66,7 @@ public class AgentRunner {
         final Consumer<AgentTrace.Step> progress;
         final Map<String,Tool> allowed = new LinkedHashMap<>();
         final List<Object> functions = new ArrayList<>(), messages = new ArrayList<>();
+        final List<ExecutionEvent> events = new ArrayList<>();
         final List<AgentTrace.Step> steps = new ArrayList<>();
         final Set<Signature> seen = new HashSet<>();
         final Set<String> callIds = new HashSet<>();
@@ -154,7 +156,11 @@ public class AgentRunner {
             if (bytes>48000) throw new Stop("CONTEXT_LIMIT");
             AgentModel.Reply reply;
             rounds++;
-            try { reply = model.next(profile,messages,functions,cap,deadline); }
+            try {
+                reply = model.next(profile,messages,functions,cap,deadline,(outcome,sample) ->
+                        events.add(new ExecutionEvent("MODEL",rounds,profile.model(),outcome.name(),sample.elapsedMs(),
+                                null,sample.input(),sample.output(),sample.total(),sample.cost())));
+            }
             catch (IllegalStateException e) {
                 throw new Stop("TIMEOUT".equals(e.getMessage()) || System.nanoTime()>=deadline ? "TIMEOUT" : "MODEL_ERROR");
             }
@@ -209,6 +215,8 @@ public class AgentRunner {
             if (a.hasNonNull("couponId") && !couponIds.contains(a.path("couponId").asLong())) throw new Stop("UNVERIFIED");
             var result = registry.run(user,binding.config().tools(),req);
             var step = new AgentTrace.Step(steps.size()+1,allowed.get(req.tool()).label(),result.success(),result.elapsedMs());
+            events.add(new ExecutionEvent("TOOL",rounds,step.label(),step.success()?"SUCCESS":"FAILED",
+                    step.elapsedMs(),result.code(),null,null,null,null));
             steps.add(step);
             progress.accept(step);
             lastFailed=!result.success();
@@ -259,8 +267,8 @@ public class AgentRunner {
             var trace = new AgentTrace(g.id(),g.version(),g.name(),reason,rounds,
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start),List.copyOf(steps));
             if (reason.equals("DONE")) {
-                if (quote!=null) return new Answer(format(quote),tokens,quote.items().stream().map(i -> i.skuId()).toList(),trace,quote.items());
-                return new Answer(text,tokens,skuIds.stream().limit(8).toList(),trace,List.of());
+                if (quote!=null) return new Answer(format(quote),tokens,quote.items().stream().map(i -> i.skuId()).toList(),trace,quote.items(),List.copyOf(events));
+                return new Answer(text,tokens,skuIds.stream().limit(8).toList(),trace,List.of(),List.copyOf(events));
             }
             String note = switch (reason) {
                 case "NO_MATCH" -> "没查到符合要求的在售商品，可以换个关键词或放宽预算。";
@@ -274,7 +282,7 @@ public class AgentRunner {
                 case "MODEL_ERROR" -> "导购模型暂时不可用，请稍后再试或切换普通客服。";
                 default -> "没有完成可靠的商品核验，已停止本次导购。请换个条件试试。";
             };
-            return new Answer(note,tokens,List.of(),trace,List.of());
+            return new Answer(note,tokens,List.of(),trace,List.of(),List.copyOf(events));
         }
     }
 

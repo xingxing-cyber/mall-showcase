@@ -44,6 +44,7 @@ class Model(BaseHTTPRequestHandler):
         if '越权' in question: call('checkStock',skuId=5)
         elif '伪造' in question: call('calculateOrderPrice',items=[dict(skuId=5,quantity=1)])
         elif '重复' in question: call('searchProducts',keyword='耳机')
+        elif '参数错误' in question and not results: call('searchProducts',keyword=' ')
         elif '组合文具' in question:
             if not results: call('searchProducts',keyword='组合文具')
             elif len(results)==1:
@@ -77,6 +78,7 @@ class Model(BaseHTTPRequestHandler):
         if calls: message['tool_calls']=calls
         choice=dict(message=message,finish_reason='tool_calls' if calls else 'stop')
         data=dict(choices=[choice],usage=dict(prompt_tokens=30,completion_tokens=10,total_tokens=40))
+        if '参数错误' in question and results: data['usage']=dict(prompt_tokens=30)
         self.send_response(200)
         self.send_header('Content-Type','application/json')
         self.end_headers()

@@ -22,7 +22,8 @@ public class AgentModel {
 
     public record Reply(JsonNode message, int input, int output, int total, boolean truncated) {}
 
-    public Reply next(Profile profile, List<Object> messages, List<Object> tools, int maxTokens, long deadline) {
+    public Reply next(Profile profile, List<Object> messages, List<Object> tools, int maxTokens, long deadline,
+                      java.util.function.BiConsumer<Outcome,Sample> observe) {
         var meter = new Meter();
         Outcome outcome = Outcome.FAILED;
         try {
@@ -38,7 +39,10 @@ public class AgentModel {
             int in = u.path("prompt_tokens").asInt(0), out = u.path("completion_tokens").asInt(0);
             int total = u.path("total_tokens").asInt(0);
             if (in<0 || out<0 || total<0 || Math.max(Math.max(in,out),total)>10000000) throw new IllegalStateException();
-            meter.accept(in,out,total);
+            // 单独一个分项不能当作完整用量或用来计价。额度控制仍使用下方返回的已知数值。
+            if (u.path("prompt_tokens").isIntegralNumber() && u.path("completion_tokens").isIntegralNumber())
+                meter.accept(in,out,total);
+            else meter.accept(null,null,total);
             var choice = response.path("choices").path(0);
             var message = choice.path("message");
             if (!message.isObject() || !"assistant".equals(message.path("role").asText())) throw new IllegalStateException();
@@ -49,6 +53,8 @@ public class AgentModel {
                 outcome = Outcome.TIMEOUT;
             else if (Thread.currentThread().isInterrupted()) outcome = Outcome.CANCELLED;
             throw new IllegalStateException(outcome.name());
-        } finally { usage.record(profile,Scene.AGENT,meter,outcome); }
+        } finally {
+            observe.accept(outcome,usage.record(profile,Scene.AGENT,meter,outcome));
+        }
     }
 }
