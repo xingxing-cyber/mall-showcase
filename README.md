@@ -26,6 +26,10 @@
 
 模型问答和向量化按所配置服务计费。只想看系统如何工作，可以直接跑隔离测试，使用内置模拟模型，无需 API Key。
 
+## 作品演示 · D1
+
+[独立访客模式](docs/showcase.md)默认关闭。按下方准备依赖并打包后，执行 `python -X utf8 deploy/demo.py --showcase`，打开 [导购体验](http://localhost:5183/showcase) 或 [只读后台](http://localhost:5184/admin/)。不共享普通商城账号或数据库，不需要模型密钥；固定编排实时调用工具，不是模型推理。
+
 ## 快速启动
 
 **Windows 本机**：需 Python 3.8+、JDK 17、Maven、Node.js 22 或 24、MySQL 8（含 `mysqld`、`mysql`、`mysqladmin`）及 `redis-server`，命令均从仓库根目录执行。

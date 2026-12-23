@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
   plugins: [vue()],
+  cacheDir: process.env.MALL_DEV_API === '8081' ? 'node_modules/.vite-showcase' : 'node_modules/.vite',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
@@ -14,7 +15,7 @@ export default defineConfig({
     proxy: {
       // 开发期把 /api 代理到后端，避免跨域
       '/api': {
-        target: 'http://127.0.0.1:8080',
+        target: `http://127.0.0.1:${process.env.MALL_DEV_API || 8080}`,
         changeOrigin: true
       }
     }

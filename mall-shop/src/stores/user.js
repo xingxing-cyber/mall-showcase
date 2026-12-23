@@ -10,7 +10,10 @@ export const useUserStore = defineStore('user', () => {
   const nickname = computed(() => user.value?.nickname || user.value?.username || '未登录')
 
   async function login(form) {
-    const data = await loginApi(form)
+    return accept(await loginApi(form))
+  }
+
+  function accept(data) {
     token.value = data.token
     user.value = data.user
     localStorage.setItem('mall_token', data.token)
@@ -35,5 +38,5 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem('mall_user')
   }
 
-  return { token, user, isLoggedIn, nickname, login, refreshUser, logout }
+  return { token, user, isLoggedIn, nickname, login, accept, refreshUser, logout }
 })

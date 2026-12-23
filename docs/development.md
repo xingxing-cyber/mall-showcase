@@ -36,7 +36,7 @@ python -X utf8 -u tests/verify.py --full
 2. 新增数据库变更放在 `mall/src/main/resources/db/phase*.sql`，只追加幂等增量脚本。在 `deploy/migrations.py` 登记，给 Compose 追加对应数字顺序挂载，并同步 [手工升级清单](setup.md)。`schema.sql` 只用于新库。测试会连跑两轮迁移并检查旧配置及文件。
 3. Java 接口改动在 `tests/smoke.py` 增加成功、拒绝、异常路径；新增模型行为同时维护 `tests/run.py` 的模拟响应。浏览器流式协议、纯函数在对应 `src/` 中放 `*.test.js`。模拟测试不代表真实模型正确率。
 4. 运行快速检查，涉及数据库、交易、AI 或构建时跑完整回归。查看 `git diff --check`、`git diff --cached --stat`，只暂存本次变更。
-5. 不提交账号、密钥、简历、日志、真实数据库、上传文件或本机调试产物。`.mall-demo/` 和 `.checks/` 不是项目依赖，不要从中复制配置或运行历史生成脚本。
+5. 不提交账号、密钥、简历、日志、真实数据库、上传文件或本机调试产物。`.mall-demo/`、`.mall-showcase/` 和 `.checks/` 不是项目依赖，不要从中复制配置或运行历史生成脚本。
 
 ## 后端分层约定
 
@@ -59,7 +59,7 @@ node --test mall-shop/src/api/chat.test.js mall-shop/src/components/chat/format.
 python tests/run.py
 ```
 
-`tests/run.py` 在 Windows 下使用 Python 3 标准库，知识库回归测试使用项目根目录的 `商城客服知识库.md` 作为样例。请先打包后端，确保 `java`、`mysqld`、`mysql`、`mysqladmin`、`redis-server` 均在 PATH。测试只监听本机 `33481`、`15393`、`18392`、`18393`、`18493`，若端口已占用会中止。每次在临时目录初始化独立 MySQL，核验数据目录后再导入种子表；Redis、应用和模拟模型独立运行，最后会短暂启动第二个 Java 实例验证[商品缓存](product-cache.md)和[跨实例并发保护](protection.md)，并重启测试专用 Redis 验证降级恢复；测试完成即退出。不使用现有商城库、真实 API Key 或外部 AI 服务。不要单独运行 `tests/smoke.py`。
+`tests/run.py` 在 Windows 下使用 Python 3 标准库，知识库回归测试使用项目根目录的 `商城客服知识库.md` 作为样例。请先打包后端，确保 `java`、`mysqld`、`mysql`、`mysqladmin`、`redis-server` 均在 PATH。测试只监听本机 `33481`、`15393`、`18392`、`18393`、`18493`，若端口已占用会中止。每次在临时目录初始化独立 MySQL，核验数据目录后再导入种子表；Redis、应用和模拟模型独立运行，最后会短暂启动第二个 Java 实例验证[商品缓存](product-cache.md)和[跨实例并发保护](protection.md)，并重启测试专用 Redis 验证降级恢复。最后在同一临时 MySQL 新建独立库，验证 D1 双访客隔离、只读后台、无模型试算和过期清理；测试完成即退出。不使用现有商城库、真实 API Key 或外部 AI 服务。不要单独运行 `tests/smoke.py`。
 
 ## 可选 RabbitMQ 回归
 

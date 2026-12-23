@@ -25,7 +25,7 @@
             <span>内完成支付，超时订单将自动取消</span>
           </div>
 
-          <div class="action-row">
+          <div v-if="!demo" class="action-row">
             <el-button
               v-if="order.status === 0"
               type="primary"
@@ -152,6 +152,7 @@
 </template>
 
 <script setup>
+import { demo } from '@/demo'
 import ImageUpload from '@/components/ImageUpload.vue'
 import { productImage } from '@/utils/productImage'
 import request from '@/utils/request'
@@ -206,6 +207,7 @@ const resultIcon = computed(() => {
 })
 
 const statusTip = computed(() => {
+  if (demo) return '示例物流与地址均为虚构，订单仅供查看。'
   return {
     0: '请尽快完成支付，超时订单将自动取消',
     1: '商家正在备货中',

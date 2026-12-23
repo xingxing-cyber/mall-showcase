@@ -1,6 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { demo } from '@/demo'
 
 const routes = [
+  { path:'/showcase', name:'showcase', component:()=>import('@/views/ShowcaseView.vue') },
   {
     path: '/',
     component: () => import('@/layouts/ShopLayout.vue'),
@@ -72,6 +74,8 @@ const router = createRouter({
 // 需要登录的页面做前置守卫
 router.beforeEach((to) => {
   const token = localStorage.getItem('mall_token')
+  if (!demo && to.name==='showcase') return { name:'home' }
+  if (demo && (to.name==='login' || (!token && to.name!=='showcase'))) return { name:'showcase' }
   if (to.meta.requiresAuth && !token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }

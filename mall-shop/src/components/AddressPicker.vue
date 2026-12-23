@@ -1,16 +1,16 @@
 <template>
-  <el-dialog v-model="visible" title="确认订单" width="min(560px, 94vw)" top="6vh" @closed="finish(null)" :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
+  <el-dialog v-model="visible" :title="demo ? '结算试算 · 不会创建订单' : '确认订单'" width="min(560px, 94vw)" top="6vh" @closed="finish(null)" :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
     <div v-for="a in rows" :key="a.id" class="address">
       <el-radio v-model="selected" :value="a.id" @change="editing = false">
         <strong>{{ a.receiver }} · {{ a.phone }}</strong><br>
         {{ a.province }} {{ a.city }} {{ a.district }} {{ a.detail }}
       </el-radio>
-      <el-popconfirm title="删除这个地址？" @confirm="remove(a.id)">
+      <el-popconfirm v-if="!demo" title="删除这个地址？" @confirm="remove(a.id)">
         <template #reference><el-button text type="danger">删除</el-button></template>
       </el-popconfirm>
     </div>
-    <el-button v-if="!editing" link type="primary" @click="editing = true">＋ 使用新地址</el-button>
-    <el-form v-else label-position="top" @submit.prevent>
+    <el-button v-if="!demo && !editing" link type="primary" @click="editing = true">＋ 使用新地址</el-button>
+    <el-form v-else-if="!demo" label-position="top" @submit.prevent>
       <el-form-item v-for="(label,key) in labels" :key="key" :label="label" required>
         <el-input v-model.trim="form[key]" :maxlength="key === 'detail' ? 255 : 50" />
       </el-form-item>
@@ -35,12 +35,13 @@
       <el-button v-if="failed" type="primary" link @click="selectCoupon(null)">清空优惠并重新试算</el-button>
     </section>
     <template #footer>
-      <el-button @click="visible = false" :disabled="saving">取消</el-button>
-      <el-button type="primary" :loading="saving" :disabled="calculating || failed || !quote" @click="submit">{{ editing ? '保存地址并下单' : '确认下单' }}</el-button>
+      <el-button @click="visible = false" :disabled="saving">{{ demo ? '完成' : '取消' }}</el-button>
+      <el-button v-if="!demo" type="primary" :loading="saving" :disabled="calculating || failed || !quote" @click="submit">{{ editing ? '保存地址并下单' : '确认下单' }}</el-button>
     </template>
   </el-dialog>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'

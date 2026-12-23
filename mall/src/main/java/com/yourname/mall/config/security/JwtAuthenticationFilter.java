@@ -30,6 +30,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    @org.springframework.beans.factory.annotation.Value("${mall.demo.enabled:false}")
+    private boolean demo;
     private final JwtUtil jwtUtil;
     private final AccountVersion versions;
 
@@ -44,7 +46,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = resolveToken(request);
             if (StringUtils.hasText(token)) {
                 Claims claims = jwtUtil.parse(token);
-                if (claims != null && versions.active(Long.parseLong(claims.getSubject()), (Number) claims.get("ver"))) {
+                if (claims != null && active(claims)) {
                     Long userId = Long.valueOf(claims.getSubject());
                     String role = claims.get("role", String.class);
                     String username = claims.get("username", String.class);
@@ -64,6 +66,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             UserContext.clear();
             SecurityContextHolder.clearContext();
         }
+    }
+
+    private boolean active(Claims claims) {
+        // 正常站和访客站的登录凭证不能混用，即使部署时误用了相同签名密钥。
+        if (demo != "GUEST".equals(claims.get("role"))) return false;
+        long id=Long.parseLong(claims.getSubject());
+        return demo ? versions.activeGuest(id,claims.get("username",String.class))
+                : versions.active(id,(Number)claims.get("ver"));
     }
 
     private String resolveToken(HttpServletRequest request) {

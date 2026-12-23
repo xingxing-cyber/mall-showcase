@@ -1,28 +1,23 @@
 import { createApp } from 'vue'
-import { createPinia } from 'pinia'
-import { createRouter, createWebHashHistory } from 'vue-router'
-import ElementPlus from 'element-plus'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
 import './style.css'
-import App from './App.vue'
-import { useAuth } from './api'
-import { allowed } from './roles'
-import { routes } from './navigation'
 
-const router = createRouter({
-  history: createWebHashHistory(),
-  routes: [...routes, { path: '/:unknown(.*)', redirect: '/' }]
-})
-const app = createApp(App).use(createPinia()).use(ElementPlus, { locale: zhCn })
-const auth = useAuth()
-router.beforeEach(to => auth.user && !allowed(auth.role,to.path) ? auth.home : true)
+// 先确定站点模式，访客预览不初始化管理员路由、登录表单或后台轮询。
 async function start() {
-  if (auth.token) {
-    try { await auth.refresh() } catch (error) { if (error.response?.status!==429) auth.reset() }
+  const root=document.querySelector('#app')
+  try {
+    const status=await fetch('/api/demo/status',{cache:'no-store',signal:AbortSignal.timeout(5000)}).then(r=>r.json())
+    if (status.code!==0 || typeof status.data!=='boolean') throw new Error()
+    if (status.data) {
+      const {default:Preview}=await import('./ShowcasePreview.vue')
+      document.title='运营后台 · 只读预览'
+      createApp(Preview).mount(root)
+    } else {
+      const {mountAdmin}=await import('./mountAdmin')
+      await mountAdmin()
+    }
+  } catch {
+    root.textContent='暂时无法加载后台，请检查服务后刷新。'
   }
-  app.use(router)
-  await router.isReady()
-  app.mount('#app')
 }
 start()

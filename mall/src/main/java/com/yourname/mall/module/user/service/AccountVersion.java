@@ -19,6 +19,10 @@ public class AccountVersion {
         return mapper.active(id, version == null ? 0 : version.longValue()) == 1;
     }
 
+    public boolean activeGuest(long id, String name) {
+        return mapper.activeGuest(id,name)==1;
+    }
+
     public void invalidate(long id) {
         mapper.invalidate(id);
     }

@@ -33,7 +33,10 @@ public class AiGuard {
     private static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
     private static final long LEASE_SECONDS=180;
 
+    @org.springframework.beans.factory.annotation.Value("${mall.demo.enabled:false}")
+    private boolean demo;
     @PostConstruct void validate() {
+        if (demo) outbound=0;
         if (daily<0 || outbound<0 || personal<1 || parallel<1)
             throw new IllegalArgumentException("AI 日额度不能为负，并发上限必须为正数");
     }

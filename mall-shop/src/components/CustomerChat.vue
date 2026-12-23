@@ -4,7 +4,7 @@
   </button>
   <el-drawer append-to-body v-model="visible" size="min(490px,100vw)" class="chat-drawer" @close="abort" @opened="scroll(true)">
     <template #header="{ titleId }">
-      <h2 :id="titleId"><img :src="brand.logo" alt=""><span>{{ brand.name }}客服</span><small>AI 助手</small></h2>
+      <h2 :id="titleId"><img :src="brand.logo" alt=""><span>{{ brand.name }}客服</span><small>{{ demo ? '本地查单' : 'AI 助手' }}</small></h2>
     </template>
     <div class="chat">
       <div class="bar sessions">
@@ -28,7 +28,8 @@
         <div v-else-if="!messages.length" class="welcome">
           <div class="avatar"><el-icon :size="32"><Service /></el-icon></div>
           <h3>{{ guide?'想搭配哪些商品？':'你好，想了解什么？' }}</h3>
-          <p>{{ guide?'告诉我商品、数量和总预算，我会查库存、算运费。':'告诉我你的预算，或从下面的问题开始。' }}</p>
+          <p v-if="demo">仅查询自己的示例订单，不调用外部模型。请勿输入个人信息。</p>
+          <p v-else>{{ guide?'告诉我商品、数量和总预算，我会查库存、算运费。':'告诉我你的预算，或从下面的问题开始。' }}</p>
           <button v-for="item in (guide ? guideStarters : starters)" :key="item.text" @click="ask(item.text)">
             <el-icon :size="19"><component :is="item.icon" /></el-icon>{{ item.text }}<el-icon><Right /></el-icon>
           </button>
@@ -57,7 +58,7 @@
                 <CartPlan v-if="msg.cartPlan" :key="msg.cartPlan.id" :plan="msg.cartPlan" :busy="busy"
                   @update="msg.cartPlan=$event" @go="go" />
                 <ChatCards v-else-if="!msg.planMoved && (msg.orders?.length || msg.products?.length)" :message="msg" @go="go" />
-                <ChatActions v-if="msg.messageId || msg.failed" :message="msg" :last="i===messages.length-1 && canRetry(msg) && messages[i-1]?.role==='user'"
+                <ChatActions v-if="!demo && (msg.messageId || msg.failed)" :message="msg" :last="i===messages.length-1 && canRetry(msg) && messages[i-1]?.role==='user'"
                   :busy="busy" @expand="scroll()" @rated="msg.feedback=$event" @retry="retry" />
               </div>
             </template>
@@ -70,7 +71,8 @@
       <div class="bottom">
         <nav aria-label="快捷入口">
           <button @click="go('/orders')"><el-icon><Tickets /></el-icon>我的订单</button>
-          <button :disabled="busy" @click="ask('怎么申请退款？')"><el-icon><RefreshLeft /></el-icon>退款售后</button>
+          <button v-if="demo" @click="go('/showcase')">导购试算</button>
+          <button v-else :disabled="busy" @click="ask('怎么申请退款？')"><el-icon><RefreshLeft /></el-icon>退款售后</button>
           <button @click="go('/coupons?mine=1')"><el-icon><Ticket /></el-icon>我的优惠券</button>
           <button @click="go('/cart')"><el-icon><ShoppingCart /></el-icon>购物车</button>
         </nav>
@@ -83,7 +85,7 @@
         </div>
         <div class="composer">
           <el-input v-model="draft" type="textarea" :rows="2" resize="none" maxlength="500" aria-label="输入问题"
-            placeholder="问商品、查订单或咨询售后…" @keydown.enter.exact="enter" />
+            :placeholder="demo ? '试试：我有哪些待收货订单？' : '问商品、查订单或咨询售后…'" @keydown.enter.exact="enter" />
           <div class="bar">
             <small>{{ draft.length ? `${draft.length} / 500` : 'Enter 发送 · Shift + Enter 换行' }}</small>
             <el-button round v-if="stream" @click="abort">停止</el-button>
@@ -95,6 +97,7 @@
   </el-drawer>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { brand } from '@/brand'
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
@@ -117,7 +120,7 @@ const busy = computed(() => restoring.value || !!stream.value)
 const guides=ref([]), selected=ref('')
 const identity=g=>g ? `${g.id}:${g.version}` : ''
 const guide=computed(()=>guides.value.find(g=>identity(g)===selected.value))
-const followUps = computed(() => selected.value ? [] : suggestions(messages.value))
+const followUps = computed(() => demo || selected.value ? [] : suggestions(messages.value))
 const guideStarters = [
   { icon:ShoppingCart, text:'总预算6500元，帮我搭配一台笔记本和一副耳机，算上运费够吗？' },
   { icon:Ticket, text:'帮我查查降噪耳机有没有可用券，试算一下到手价。' }
@@ -132,6 +135,7 @@ function switchMode() {
 const quota=ref(null)
 let quotaLoad=0
 async function loadQuota(){
+  if (demo) return
   const id=++quotaLoad, token=user.token
   if (!token) return
   const result=await request.get('/ai/quota').catch(()=>null)
@@ -139,11 +143,12 @@ async function loadQuota(){
 }
 let guideLoad=0
 async function loadGuides() {
+  if (demo) return
   const id=++guideLoad
   const data=await request.get('/ai/guides').catch(()=>[])
   if (id===guideLoad) guides.value=data
 }
-const starters = [
+const starters = demo ? [{ icon:Tickets, text:'我现在有什么订单？' }, { icon:Headset, text:'我有哪些待收货订单？' }] : [
   { icon:Headset, text:'600 元以内有哪些降噪耳机？' },
   { icon:Tickets, text:'我现在有什么订单？' },
   { icon:RefreshLeft, text:'买了东西不喜欢怎么办？' }

@@ -37,6 +37,8 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Value("${mall.demo.enabled:false}")
+    private boolean demo;
 
     /** 白名单：不需要登录即可访问 */
     private static final String[] PUBLIC_URLS = {
@@ -59,10 +61,34 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> {
+                    auth.requestMatchers(HttpMethod.GET,"/api/demo/status").permitAll();
+                    if (demo) {
+                        // 访客模式单独列出可用的请求方法和路径，不继承正常站的登录、回调和后台权限。
+                        auth.dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
+                            .requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
+                            .requestMatchers(HttpMethod.GET,"/actuator/health","/api/demo/overview","/api/store",
+                                    "/api/products","/api/products/*","/api/products/*/reviews","/api/categories",
+                                    "/api/media/*","/api/flash-sales").permitAll()
+                            .requestMatchers(HttpMethod.POST,"/api/demo/guest").permitAll()
+                            .requestMatchers(HttpMethod.GET,"/api/user/info","/api/user/summary","/api/user/favorites",
+                                    "/api/user/favorites/*","/api/user/history","/api/cart","/api/orders","/api/orders/*",
+                                    "/api/addresses","/api/coupons","/api/benefits","/api/messages","/api/messages/unread",
+                                    "/api/ai/quota","/api/ai/sessions","/api/ai/sessions/*/messages","/api/ai/guides").hasRole("GUEST")
+                            .requestMatchers(HttpMethod.POST,"/api/demo/replay","/api/cart","/api/orders/quote",
+                                    "/api/ai/chat","/api/ai/chat/stream").hasRole("GUEST")
+                            .requestMatchers(HttpMethod.PUT,"/api/cart/*","/api/cart/*/checked","/api/user/favorites/*",
+                                    "/api/user/history/*").hasRole("GUEST")
+                            .requestMatchers(HttpMethod.DELETE,"/api/cart/*","/api/user/favorites/*","/api/user/history/*",
+                                    "/api/user/history").hasRole("GUEST")
+                            .anyRequest().denyAll();
+                        return;
+                    }
+                    auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/media/*").permitAll()
+                        .requestMatchers("/api/demo/**").denyAll()
                         .requestMatchers(PUBLIC_URLS).permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/store","/api/flash-sales").permitAll()
                         // 所有未列出的后台操作（包括分配角色、改配置、看日志）均仅限超级管理员。
@@ -77,8 +103,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/orders","/api/admin/orders/refunds","/api/admin/orders/*/refund/*").hasAnyRole("ADMIN","SUPPORT")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // 其余 /api 下的全部需要登录
-                        .anyRequest().authenticated()
-                )
+                        .anyRequest().authenticated();
+                })
                 // 未登录：返回 401 + JSON，别返回默认的登录页
                 .exceptionHandling(eh -> eh
                         .authenticationEntryPoint((req, res, e) ->

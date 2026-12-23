@@ -37,7 +37,7 @@ public class GuardConfig implements WebMvcConfigurer, HandlerInterceptor {
         if ("GET".equals(method) || "HEAD".equals(method)) return Rule.READ;
         if ("POST".equals(method)) {
             if (path.equals("/api/auth/login")) return Rule.LOGIN;
-            if (path.equals("/api/auth/register")) return Rule.REGISTER;
+            if (path.equals("/api/auth/register") || path.equals("/api/demo/guest")) return Rule.REGISTER;
             if (path.equals("/api/pay/callback")) return Rule.CALLBACK;
             if (path.equals("/api/orders")) return Rule.ORDER;
             if (path.equals("/api/flash-sales/{id}/join")) return Rule.FLASH;

@@ -1,3 +1,4 @@
+import { loadMode } from './demo'
 import { loadBrand } from './brand'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
@@ -18,8 +19,11 @@ window.addEventListener('mall:expired', () => {
   useUserStore().logout()
   useCartStore().clear()
 })
-app.use(router)
 app.use(ElementPlus, { locale: zhCn })
-app.mount('#app')
-
 loadBrand()
+loadMode().then(() => {
+  app.use(router)
+  app.mount('#app')
+}, () => {
+  document.querySelector('#app').textContent='暂时无法加载商城，请检查服务后刷新。'
+})

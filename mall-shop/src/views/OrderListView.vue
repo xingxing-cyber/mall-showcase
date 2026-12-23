@@ -74,7 +74,7 @@
                   取消订单
                 </el-button>
                 <el-button
-                  v-if="o.status === 2"
+                  v-if="!demo && o.status === 2"
                   size="small"
                   type="primary"
                   :loading="acting === o.orderNo"
@@ -96,6 +96,7 @@
 </template>
 
 <script setup>
+import { demo } from '@/demo'
 import { productImage } from '@/utils/productImage'
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'

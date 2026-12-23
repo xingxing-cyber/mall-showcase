@@ -13,6 +13,12 @@ public interface AccountVersionMapper {
         """)
     Integer active(@Param("userId") long userId, @Param("version") long version);
 
+    @Select("""
+        SELECT COUNT(*) FROM demo_guest g JOIN `user` u ON u.id=g.user_id
+        WHERE g.user_id=#{id} AND g.expires_at>NOW() AND u.username=#{name} AND u.status=0 AND u.deleted=0
+        """)
+    int activeGuest(@Param("id") long id, @Param("name") String name);
+
     @Insert("""
         INSERT INTO account_version(user_id,version) VALUES (#{userId},1) ON DUPLICATE KEY UPDATE version=version+1
         """)

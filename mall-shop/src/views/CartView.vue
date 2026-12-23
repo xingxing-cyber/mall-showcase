@@ -27,7 +27,7 @@
           <div class="line"><span>已选商品</span><b>{{ checkedCount }} 件</b></div>
           <div class="line total"><span>优惠前合计</span><span class="price">{{ checkedAmount }}</span></div>
           <el-button type="primary" size="large" :disabled="checkedCount === 0" :loading="submitting" @click="onCheckout">
-            去结算
+            {{ demo ? '结算试算' : '去结算' }}
           </el-button>
         </aside>
       </div>
@@ -40,6 +40,7 @@
 </template>
 
 <script setup>
+import { demo } from '@/demo'
 import { productImage } from '@/utils/productImage'
 import AddressPicker from '@/components/AddressPicker.vue'
 import { computed, ref, onMounted } from 'vue'

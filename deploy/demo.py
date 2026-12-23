@@ -14,11 +14,14 @@ from urllib.parse import urlsplit
 from migrations import upgrades
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / '.mall-demo'
+SHOWCASE = '--showcase' in sys.argv
+DATA = ROOT / ('.mall-showcase' if SHOWCASE else '.mall-demo')
+SHOP, ADMIN, API, DB_PORT, REDIS = ((5183, 5184, 8081, 33483, 15395) if SHOWCASE
+                                    else (5173, 5174, 8080, 33482, 15394))
 STOP = DATA / 'stop'
 HOST = '127.0.0.1'
 JAR = ROOT / 'mall/target/mall-0.0.1-SNAPSHOT.jar'
-MYSQL = ['--no-defaults', '-h' + HOST, '-P33482', '-uroot']
+MYSQL = ['--no-defaults', '-h' + HOST, f'-P{DB_PORT}', '-uroot']
 HTTP = build_opener(ProxyHandler({}))
 
 
@@ -58,17 +61,17 @@ def start():
     for name in ('mall-shop', 'mall-admin'):
         if not (ROOT / name / 'node_modules/vite/bin/vite.js').exists():
             sys.exit(f'请先运行 npm --prefix {name} ci')
-    for port in (5173, 5174, 8080, 33482, 15394):
+    for port in (SHOP, ADMIN, API, DB_PORT, REDIS):
         with socket.socket() as sock:
             try:
                 sock.bind((HOST, port))
             except OSError:
-                sys.exit(f'本机端口 {port} 已在使用。若商城已启动，直接访问 http://localhost:5173/ 即可。')
+                sys.exit(f'本机端口 {port} 已在使用。若商城已启动，直接访问 http://localhost:{SHOP}/ 即可。')
     STOP.unlink(missing_ok=True)
     ai_file = DATA / 'ai.json'
-    if not ai_file.exists():
+    if not SHOWCASE and not ai_file.exists():
         ai_file.write_text(json.dumps(dict(AI_BASE_URL='', AI_MODEL='', AI_API_KEY=''), indent=2) + '\n', encoding='utf-8')
-    ai = load_ai_config(ai_file)
+    ai = {} if SHOWCASE else load_ai_config(ai_file)
     db = DATA / 'mysql'
     config = DATA / 'local.json'
     if not config.exists():
@@ -82,11 +85,11 @@ def start():
         admin.write_text(secrets.token_hex(12), encoding='ascii')
     env = {k:v for k,v in os.environ.items() if not k.upper().startswith(
         ('SPRING_', 'MYSQL_', 'REDIS_', 'MALL_', 'AI_', 'SERVER_', 'JWT_', 'LOGGING_'))}
-    env.update(MYSQL_HOST=HOST, MYSQL_PORT='33482', MYSQL_DB='mall', MYSQL_USER='mall_demo',
-               MYSQL_PASSWORD=keys['db'], REDIS_HOST=HOST, REDIS_PORT='15394', REDIS_PASSWORD=keys['redis'],
+    env.update(MYSQL_HOST=HOST, MYSQL_PORT=str(DB_PORT), MYSQL_DB='mall', MYSQL_USER='mall_demo',
+               MYSQL_PASSWORD=keys['db'], REDIS_HOST=HOST, REDIS_PORT=str(REDIS), REDIS_PASSWORD=keys['redis'],
                MALL_ADMIN_PASSWORD=admin.read_text(encoding='ascii').strip(), JWT_SECRET=keys['jwt'],
                MALL_PAY_SECRET=keys['pay'], SPRING_PROFILES_ACTIVE='prod', SERVER_ADDRESS=HOST,
-               SERVER_PORT='8080', LOGGING_FILE_NAME=str(DATA / 'app.log'))
+               SERVER_PORT=str(API), MALL_DEMO_ENABLED=str(SHOWCASE).lower(), LOGGING_FILE_NAME=str(DATA / 'app.log'))
     # Only forward the documented numeric guard settings, not unrelated deployment variables.
     for key in ['MALL_AI_REQUESTS_PER_MINUTE'] + ['MALL_GUARD_'+name for name in (
             'LOGIN','REGISTER','READ','WRITE','ORDER','FLASH','CALLBACK','PROBE','DAILY','OUTBOUND','PARALLEL','PERSONAL')]:
@@ -96,6 +99,8 @@ def start():
             if not value.isascii() or not value.isdecimal() or len(value)>10 or not minimum<=int(value)<=2147483647:
                 sys.exit('请检查服务保护配置：'+key)
             env[key]=value
+    if SHOWCASE and '--rabbit' in sys.argv:
+        sys.exit('访客演示不连接外部消息队列。')
     if '--rabbit' in sys.argv:
         # 只允许显式连接本地 broker。与隔离测试使用不同的队列名。
         port = os.environ.get('MALL_DEMO_RABBIT_PORT','5672')
@@ -131,7 +136,7 @@ def start():
     mysql_env = dict(env, MYSQL_PWD=keys['db'] if not first else '')
     owned = False
     try:
-        launch('mysql', server + ['--bind-address='+HOST, '--port=33482', '--mysqlx=OFF', '--secure-file-priv=NULL'], 33482)
+        launch('mysql', server + ['--bind-address='+HOST, f'--port={DB_PORT}', '--mysqlx=OFF', '--secure-file-priv=NULL'], DB_PORT)
         client = ['mysql', *MYSQL, '--default-character-set=utf8mb4']
         actual = sp.check_output(client + ['-NBr', '-e', 'SELECT @@datadir'], env=mysql_env, text=True).strip()
         if not db.samefile(actual):
@@ -150,26 +155,33 @@ def start():
             with path.open('rb') as migration:
                 sp.run(client + ['mall'], stdin=migration, env=mysql_env, check=True)
         redis = DATA / 'redis.conf'
-        redis.write_text(f"bind {HOST}\nport 15394\nrequirepass {keys['redis']}\nsave \"\"\nmaxmemory 64mb\n",encoding='ascii')
-        launch('redis', ['redis-server',str(redis)], 15394)
-        print(('已读取客服启动配置。' if ai else '未提供客服启动配置。') + '如已在后台保存配置，以后台为准。')
+        redis.write_text(f"bind {HOST}\nport {REDIS}\nrequirepass {keys['redis']}\nsave \"\"\nmaxmemory 64mb\n",encoding='ascii')
+        launch('redis', ['redis-server',str(redis)], REDIS)
+        if SHOWCASE:
+            print('作品演示模式：独立数据库，已关闭外部模型调用。')
+        else:
+            print(('已读取客服启动配置。' if ai else '未提供客服启动配置。') + '如已在后台保存配置，以后台为准。')
         print('正在启动商城后端…')
-        launch('api', ['java','-Dfile.encoding=UTF-8','-jar',str(JAR)],8080,child_env={**env, **ai})
-        for folder,port in [('mall-shop',5173),('mall-admin',5174)]:
+        launch('api', ['java','-Dfile.encoding=UTF-8','-jar',str(JAR)],API,child_env={**env, **ai})
+        for folder,port in [('mall-shop',SHOP),('mall-admin',ADMIN)]:
             launch(folder, ['node','node_modules/vite/bin/vite.js','--host',HOST,'--port',str(port),'--strictPort'],
-                   port, cwd=ROOT / folder)
+                   port, cwd=ROOT / folder, child_env=dict(os.environ,MALL_DEV_API=str(API)))
         for _ in range(30):
             try:
-                with HTTP.open('http://127.0.0.1:5173/api/products', timeout=3) as response:
-                    if json.load(response)['code'] == 0:
+                with HTTP.open(f'http://127.0.0.1:{SHOP}/api/products', timeout=3) as response:
+                    if json.load(response)['code'] != 0:
+                        continue
+                with HTTP.open(f'http://127.0.0.1:{SHOP}/api/demo/status', timeout=3) as response:
+                    if json.load(response).get('data') is SHOWCASE:
                         break
+                    raise RuntimeError('商城运行模式与启动参数不一致，请检查后端版本与配置。')
             except URLError:
                 pass
             time.sleep(1)
         else:
-            raise RuntimeError('商品接口未就绪，请查看 .mall-demo/app.log')
-        print('商城 http://localhost:5173/     后台 http://localhost:5174/admin/')
-        print('请保持此窗口运行。可双击“停止商城.cmd”结束演示。')
+            raise RuntimeError(f'商城未就绪，请确认已打包最新 JAR，并查看 {DATA / "app.log"}')
+        print(f'商城 http://localhost:{SHOP}/     后台 http://localhost:{ADMIN}/admin/')
+        print('请保持此窗口运行。停止：python deploy/demo.py --showcase --stop' if SHOWCASE else '请保持此窗口运行。可双击“停止商城.cmd”结束演示。')
         while not STOP.exists():
             for name,proc in children.items():
                 if proc.poll() is not None:

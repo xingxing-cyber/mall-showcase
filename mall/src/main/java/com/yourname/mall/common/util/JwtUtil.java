@@ -35,6 +35,10 @@ public class JwtUtil {
 
     /** 生成 token，subject 放 userId */
     public String generate(Long userId, String username, String role, long version) {
+        return generate(userId,username,role,version,expireSeconds);
+    }
+
+    public String generate(Long userId, String username, String role, long version, long expireSeconds) {
         Date now = new Date();
         Date exp = new Date(now.getTime() + expireSeconds * 1000);
         return Jwts.builder()

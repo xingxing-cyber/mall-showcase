@@ -50,6 +50,8 @@ mybatis-plus:
 
 # ★ JWT 配置：生产环境必须用环境变量覆盖
 mall:
+  demo:
+    enabled: ${MALL_DEMO_ENABLED:false}
   jwt:
     secret: ${JWT_SECRET:mall-dev-secret-key-change-me-in-production-32bytes-min}
     expire-seconds: 604800   # 7 天

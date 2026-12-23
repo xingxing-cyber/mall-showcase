@@ -1,5 +1,6 @@
 # Local data, credentials, certificates and machine overrides
 .mall-demo/
+.mall-showcase/
 .env
 .env.*
 !.env.example

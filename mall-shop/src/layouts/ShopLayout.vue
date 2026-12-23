@@ -1,15 +1,16 @@
 <template>
   <div class="shop-layout">
+    <div v-if="demo" class="demo-strip"><span>访客演示 · 仅试算，不实际交易</span><router-link to="/showcase">返回导购体验 →</router-link></div>
     <header class="shop-header">
       <div class="header-inner frame">
         <router-link to="/" class="brand"><img :src="brand.logo" alt=""><span>{{ brand.name }}</span></router-link>
         <nav class="pages" aria-label="主导航">
           <router-link to="/">首页</router-link>
           <router-link to="/products">全部商品</router-link>
-          <router-link to="/flash-sales">限时秒杀</router-link>
-          <router-link to="/coupons">领券中心</router-link>
+          <router-link v-if="!demo" to="/flash-sales">限时秒杀</router-link>
+          <router-link to="/coupons">{{ demo ? '我的券' : '领券中心' }}</router-link>
         </nav>
-        <router-link class="mobile-flash" to="/flash-sales">限时秒杀</router-link>
+        <router-link v-if="!demo" class="mobile-flash" to="/flash-sales">限时秒杀</router-link>
         <form role="search" class="search" @submit.prevent="doSearch">
           <button type="submit" aria-label="搜索"><el-icon :size="20"><Search /></el-icon></button>
           <input v-model="keyword" type="search" placeholder="搜索你感兴趣的商品" aria-label="搜索商品" />
@@ -35,7 +36,7 @@
                 <el-dropdown-item command="messages">消息中心{{ inbox.unread ? ` (${inbox.unread})` : '' }}</el-dropdown-item>
                 <el-dropdown-item command="profile">个人中心</el-dropdown-item>
                 <el-dropdown-item command="benefits">会员与积分</el-dropdown-item>
-                <el-dropdown-item command="coupons">领券中心 / 我的券</el-dropdown-item>
+                <el-dropdown-item command="coupons">{{ demo ? '我的券' : '领券中心 / 我的券' }}</el-dropdown-item>
                 <el-dropdown-item command="favorites">我的收藏</el-dropdown-item>
                 <el-dropdown-item command="history">浏览足迹</el-dropdown-item>
                 <el-dropdown-item command="addresses">收货地址</el-dropdown-item>
@@ -53,6 +54,7 @@
 </template>
 
 <script setup>
+import { demo } from '@/demo'
 import { brand } from '@/brand'
 import CustomerChat from '@/components/CustomerChat.vue'
 import { ref, onMounted, onUnmounted, watch } from 'vue'
@@ -101,6 +103,8 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.demo-strip { background:var(--tint);color:#244cc6;display:flex;justify-content:center;flex-wrap:wrap;gap:4px 18px;padding:9px;font-size:13px }
+.demo-strip a { font-weight:650 }
 .shop-layout { min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; }
 .shop-header { position: sticky; top: 0; background: #fff; z-index: 100; border-bottom: 1px solid var(--line); }

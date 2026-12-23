@@ -1,14 +1,15 @@
 <template>
   <section class="page-container">
     <header><h1 class="page-title">领券中心</h1><router-link to="/benefits">会员与积分 →</router-link></header>
-    <nav aria-label="优惠券分类"><button v-for="item in tabs" :key="item.label" :aria-pressed="mine===item.mine" @click="switchTab(item.mine)">{{ item.label }}</button></nav>
-    <p>普通订单通用，秒杀除外 · 每个活动限领一次，每单可用一张。先享会员价，再用券，最后抵积分。</p>
+    <nav v-if="!demo" aria-label="优惠券分类"><button v-for="item in tabs" :key="item.label" :aria-pressed="mine===item.mine" @click="switchTab(item.mine)">{{ item.label }}</button></nav>
+    <p v-if="demo">体验券已放入你的账户，可去购物车选择优惠券试算。</p>
+    <p v-else>普通订单通用，秒杀除外 · 每个活动限领一次，每单可用一张。先享会员价，再用券，最后抵积分。</p>
     <div v-loading="loading" class="grid">
       <article v-for="c in result.records" :key="c.id" :class="{inactive:c.usageState==='已过期' || c.orderNo}">
         <div class="value"><b>{{ c.kind==='fixed' ? `¥${c.discount}` : `${c.discount/10} 折` }}</b><span>{{ c.threshold ? `满 ¥${c.threshold} 可用` : '无门槛' }}</span></div>
         <div class="info"><h3>{{ c.title }}</h3><small>有效至 {{ time(c.ends) }}</small>
           <el-button v-if="c.usageState==='可领取'" type="primary" round size="small" :loading="claiming===c.id" :disabled="!!claiming" @click="claim(c)">立即领取</el-button>
-          <router-link v-else-if="c.usageState==='可使用'" to="/products">已领取 · 去使用 →</router-link>
+          <router-link v-else-if="c.usageState==='可使用'" :to="demo ? '/cart' : '/products'">{{ demo ? '去试算' : '已领取 · 去使用' }} →</router-link>
           <router-link v-else-if="c.orderNo" :to="'/orders/'+c.orderNo">已用于订单 →</router-link>
           <span v-else>{{ c.usageState }}</span>
         </div>
@@ -21,6 +22,7 @@
   </section>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { watch,ref } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -51,7 +53,7 @@ async function claim(c) {
   finally { claiming.value=null; await load(page.value) }
 }
 watch(()=>route.query.mine, value=>{
-  mine.value=value==='1'
+  mine.value=demo || value==='1'
   load(1)
 },{immediate:true})
 </script>

@@ -10,7 +10,7 @@
         </div>
         <div><p>积分余额</p><strong>{{ data.account.points }}</strong></div>
         <router-link to="/coupons?mine=1"><p>可用优惠券</p><strong>{{ data.couponCount }} ›</strong></router-link>
-        <el-button type="primary" round :loading="busy" :disabled="data.account.checkedIn" @click="checkIn">{{ data.account.checkedIn ? '今日已签到' : `签到 +${data.checkInPoints} 积分` }}</el-button>
+        <el-button v-if="!demo" type="primary" round :loading="busy" :disabled="data.account.checkedIn" @click="checkIn">{{ data.account.checkedIn ? '今日已签到' : `签到 +${data.checkInPoints} 积分` }}</el-button>
       </div>
       <div class="tiers">
         <div v-for="t in data.tiers" :key="t.name" :class="{current:data.tier.name===t.name}">
@@ -30,12 +30,13 @@
         <div><b :class="{credit:row.pointsDelta>0}">{{ signed(row.pointsDelta) }} 积分</b>
           <small>余额 {{ row.balance }} <span v-if="row.growthDelta"> · 成长 {{ signed(row.growthDelta) }}</span></small></div>
       </article>
-      <el-empty v-if="!data.total" description="暂无明细，签到领取第一笔积分吧" :image-size="90" />
+      <el-empty v-if="!data.total" :description="demo ? '暂无积分明细' : '暂无明细，签到领取第一笔积分吧'" :image-size="90" />
       <el-pagination hide-on-single-page background layout="prev,pager,next" :page-size="15" :current-page="page" :total="data.total" @current-change="load" />
     </template>
   </section>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { ref,computed,onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'

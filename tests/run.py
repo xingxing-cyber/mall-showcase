@@ -85,7 +85,9 @@ class Model(BaseHTTPRequestHandler):
         try: self.wfile.write(json.dumps(data).encode())
         except (ConnectionResetError,ConnectionAbortedError,BrokenPipeError): pass
 
+    requests = 0
     def do_POST(self):
+        Model.requests += 1
         payload = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         if self.path == '/v1/embeddings':
             assert self.headers.get('Authorization')=='Bearer mock-managed'
@@ -465,6 +467,74 @@ def run(tmp, jar=JAR, rabbit=False):
             print('PASS cache: isolated Redis outage, MySQL fallback, reconnect and shared cache recovery')
             assert '无线降噪耳机' in call('ai/chat',buyer,dict(message='推荐耳机'))['content']
             print('PASS guard: AI resumes after Redis reconnect')
+            # 独立库、相同签名密钥：验证开关和凭证隔离，不复用普通站的商品或账号。
+            from urllib.error import HTTPError
+            def blocked(path,who='',method='GET',port=18393,status=401):
+                try: call(path,who,method=method,port=port)
+                except HTTPError as e:
+                    assert e.code==status,(path,e.code)
+                else: raise AssertionError('unexpected permission: '+path)
+            assert call('demo/status') is False
+            blocked('demo/guest',token,'POST',18392,403)
+            blocked('demo/guest','','POST',18392)
+            schema=(ROOT/'mall/src/main/resources/db/schema.sql').read_text(encoding='utf-8-sig')
+            sp.run(client,input=schema.replace('`mall`','`showcase`').encode(),check=True)
+            for path in upgrades():
+                sp.run(client+['showcase'],input=path.read_bytes(),check=True)
+            def demoSql(sql):
+                return sp.check_output(client+['showcase','-NBr','-e',sql],text=True).strip()
+            showcase=dict(env,SERVER_PORT='18393',MYSQL_DB='showcase',MALL_DEMO_ENABLED='true',
+                          MALL_DEMO_CLEANUP_MS='500',MALL_DELIVERY_RABBIT='false',LOGGING_FILE_NAME=str(tmp/'showcase.log'))
+            calls=Model.requests
+            launch('showcase-api',['java','-Xmx256m',*command[1:]],18393,showcase)
+            def demo(path,*args,**kwargs): return call(path,*args,port=18393,**kwargs)
+            assert demo('demo/status') is True
+            blocked('user/info',token)
+            blocked('auth/login',method='POST')
+            blocked('auth/register',method='POST')
+            one,two=[demo('demo/guest',method='POST') for _ in range(2)]
+            a,b=one['token'],two['token']
+            uid=one['user']['id']
+            assert one['user']['role']=='GUEST' and demo('user/info',a)==one['user']!=two['user']
+            blocked('user/info',a,port=18392)
+            no=demo('orders',a)[0]['orderNo']
+            assert demo('orders/'+no,a)['status']==2 and demo('orders',b)[0]['orderNo']!=no
+            demo('orders/'+no,b,code=1003)
+            carts=demo('cart',a)
+            coupon=demo('coupons?mine=true',a)['records'][0]['id']
+            assert coupon!=demo('coupons?mine=true',b)['records'][0]['id']
+            quote=demo('orders/quote',a,dict(cartIds=','.join(str(x['id']) for x in carts),couponId=coupon))
+            replay=demo('demo/replay',a,method='POST')
+            assert len(replay['steps'])==5 and not replay['before']['withinBudget'] and replay['after']['withinBudget']
+            assert replay['after']['payAmount']==quote['payAmount']==6398 and demo('cart',a)==carts
+            assert demo('demo/replay?budget=6300',a,method='POST')['after']['overBudget']==98
+            demo('cart/'+str(carts[0]['id']),a,method='DELETE')
+            assert len(demo('cart',a))==1 and len(demo('cart',b))==2
+            turn=demo('ai/chat',a,dict(message='我现在有什么订单？'))
+            assert no in turn['content'] and not demo('ai/sessions',b)
+            demo('ai/sessions/'+turn['sessionKey']+'/messages',b,code=1004)
+            assert '演示环境' in demo('ai/chat',a,dict(message='推荐耳机'))['content'] and Model.requests==calls
+            overview=demo('demo/overview')
+            assert overview['counts']['guests']==2 and len([t for t in overview['tools'] if t['replay']])==3
+            assert not any(x in str(overview) for x in (no,one['user']['username'],'phone','prompt','token'))
+            for path,method in [('admin/orders','GET'),('admin/users','GET'),('admin/ai-settings','GET'),
+                                ('admin/products','POST'),('orders','POST'),('pay/callback','POST'),
+                                ('orders/'+no+'/receive','PUT'),('addresses','POST'),('user/profile','PUT')]:
+                blocked(path,a,method,status=403)
+            demoSql(f'UPDATE demo_guest SET expires_at=NOW()-INTERVAL 1 MINUTE WHERE user_id={uid}')
+            blocked('user/info',a,status=401)
+            demoSql(f'UPDATE demo_guest SET expires_at=NOW()-INTERVAL 6 MINUTE WHERE user_id={uid}')
+            for _ in range(60):
+                if demoSql(f'SELECT COUNT(*) FROM `user` WHERE id={uid}')=='0': break
+                time.sleep(.1)
+            else: raise AssertionError('guest cleanup not completed')
+            for table in ('demo_guest','cart','user_address','user_coupon','orders','ai_chat_session','product_mark'):
+                assert demoSql(f'SELECT COUNT(*) FROM {table} WHERE user_id={uid}')=='0',table
+            for table in ('order_item','shipment','coupon_campaign'):
+                assert demoSql(f'SELECT COUNT(*) FROM {table}')=='1',table
+            assert demoSql('SELECT COUNT(*) FROM ai_chat_message')=='0' and demo('user/info',b)==two['user']
+            assert demoSql("SELECT COUNT(*) FROM `user` WHERE username='admin'")=='1'
+            print('PASS showcase: isolated guests, real offline tools, read-only preview, expiry and scoped cleanup')
             server.shutdown()
     except Exception:
         for file in tmp.glob('*.log'):

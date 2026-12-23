@@ -62,6 +62,8 @@ public class ChatService {
     private final ShoppingMapper products;
     private final ObjectMapper json;
     private final RequestLimits limits;
+    @org.springframework.beans.factory.annotation.Value("${mall.demo.enabled:false}")
+    private boolean demo;
     private final AiGuard guard;
 
     public record Turn(String key, StringBuilder answer, Flux<String> responses, Map<String,Object> details) {}
@@ -84,6 +86,10 @@ public class ChatService {
         var chat = history.open(uid,input.sessionKey());
         String question = input.message().strip();
         var query = orders.parse(question);
+        if (demo) {
+            if (query!=null) return localOrder(chat,question,query);
+            return local(chat,question,"演示环境不调用外部模型。可以问「我现在有什么订单？」查看示例订单，也可以回到体验页运行导购试算。",false,List.of());
+        }
         if (query != null && !rag.generalRule(question,query)) return localOrder(chat,question,query);
         var config = rag.settings();
         if (query != null && !config.enabled()) return localOrder(chat,question,query);

@@ -1,12 +1,12 @@
 <template>
   <el-card shadow="never" v-loading="loading">
-    <template #header><div class="row">地址簿 · {{ rows.length }}<el-button type="primary" @click="form={}">新增地址</el-button></div></template>
+    <template #header><div class="row">地址簿 · {{ rows.length }}<el-button v-if="!demo" type="primary" @click="form={}">新增地址</el-button></div></template>
     <el-empty v-if="!rows.length && !loading" description="还没有收货地址" />
     <article v-for="a in rows" :key="a.id" class="row">
       <div><b>{{ a.receiver }}　{{ a.phone }}</b> <el-tag v-if="a.isDefault" size="small">默认</el-tag>
         <p>{{ a.province }} {{ a.city }} {{ a.district }} {{ a.detail }}</p>
       </div>
-      <div>
+      <div v-if="!demo">
         <el-button v-if="!a.isDefault" link type="primary" @click="setDefault(a.id)">设为默认</el-button>
         <el-button link type="primary" @click="form={...a}">编辑</el-button>
         <el-popconfirm title="确认删除这个地址？" @confirm="remove(a.id)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
@@ -23,6 +23,7 @@
   </el-card>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { ref,onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'

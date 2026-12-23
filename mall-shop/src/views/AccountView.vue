@@ -3,9 +3,9 @@
     <h1 class="page-title">个人中心</h1>
     <div class="identity">
       <el-avatar :size="64" :src="user.user?.avatar || undefined">{{ user.nickname.slice(0,1) }}</el-avatar>
-      <div><h2>{{ user.nickname }}</h2><span>账号：{{ user.user?.username }}</span></div>
-      <el-button plain type="primary" @click="openProfile">编辑资料</el-button>
-      <el-button text @click="password = { currentPassword:'',newPassword:'',repeat:'' }">修改密码</el-button>
+      <div><h2>{{ user.nickname }}</h2><span v-if="demo">临时账号 · 1 小时有效</span><span v-else>账号：{{ user.user?.username }}</span></div>
+      <el-button v-if="!demo" plain type="primary" @click="openProfile">编辑资料</el-button>
+      <el-button v-if="!demo" text @click="password = { currentPassword:'',newPassword:'',repeat:'' }">修改密码</el-button>
     </div>
     <nav aria-label="个人中心栏目">
       <router-link v-for="(label,key) in tabs" :key="key" :to="{ name:'account', query:{ tab:key } }" :class="{ selected:key===tab }">{{ label }}</router-link>
@@ -42,6 +42,7 @@
   </div>
 </template>
 <script setup>
+import { demo } from '@/demo'
 import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'

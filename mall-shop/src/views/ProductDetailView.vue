@@ -102,7 +102,7 @@
               :loading="buying"
               @click="onBuyNow"
             >
-              立即购买
+              {{ demo ? '试算价格' : '立即购买' }}
             </el-button>
           </div>
         </div>
@@ -123,6 +123,7 @@
 </template>
 
 <script setup>
+import { demo } from '@/demo'
 import { productImage } from '@/utils/productImage'
 import Reviews from '@/components/Reviews.vue'
 import AddressPicker from '@/components/AddressPicker.vue'
