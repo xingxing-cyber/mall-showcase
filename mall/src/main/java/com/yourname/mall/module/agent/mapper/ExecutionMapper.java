@@ -13,14 +13,15 @@ public interface ExecutionMapper {
     void link(long message,long plan);
 
     record Row(long id, LocalDateTime created, String summary, int tokenCount, String events,
-               Long planId, String planState, LocalDateTime decided, Long expiresAt) {}
+               Long planId, String planState, LocalDateTime decided, Long expiresAt,String rating) {}
 
     // 清单移动到追问下方时，原报价和追问均能关联同一决策。查询时排除已经过期的待办。
     String QUERY = """
         SELECT t.message_id AS id, m.create_time AS created, t.summary,m.token_count, e.events,
                p.id AS plan_id,IF(p.state='PENDING' AND #{now} >= p.expires_at,'EXPIRED',p.state) AS plan_state,
-               p.decided,p.expires_at
+               p.decided,p.expires_at,f.rating
         FROM ai_agent_trace t JOIN ai_chat_message m ON m.id=t.message_id
+        LEFT JOIN ai_chat_feedback f ON f.message_id=t.message_id
         LEFT JOIN ai_agent_execution e ON e.message_id=t.message_id
         LEFT JOIN ai_cart_plan p ON p.id=COALESCE(e.plan_id,t.message_id)
         """;
@@ -32,6 +33,7 @@ public interface ExecutionMapper {
         <where>
           <if test="id!=null">AND t.message_id=#{id}</if>
           <if test="agent!=null">AND t.agent_id=#{agent}</if>
+          <if test="version!=null">AND t.version=#{version}</if>
           <if test="days!=null">AND m.create_time >= DATE_SUB(NOW(),INTERVAL #{days} DAY)</if>
           <if test="result=='DONE'">AND JSON_UNQUOTE(JSON_EXTRACT(t.summary,'$.reason'))='DONE'</if>
           <if test="result=='STOPPED'">AND JSON_UNQUOTE(JSON_EXTRACT(t.summary,'$.reason')) NOT IN ('DONE','CART_REVIEW')</if>
@@ -41,5 +43,5 @@ public interface ExecutionMapper {
         ORDER BY id DESC
         </script>
         """)
-    Page<Row> list(Page<Row> page, Long id, Long agent, Integer days, String result, String plan, long now);
+    Page<Row> list(Page<Row> page, Long id, Long agent, Integer days, Integer version, String result, String plan, long now);
 }

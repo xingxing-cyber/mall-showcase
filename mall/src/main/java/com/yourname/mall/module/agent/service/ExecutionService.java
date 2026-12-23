@@ -29,11 +29,11 @@ public class ExecutionService {
                       long elapsedMs,int rounds,int tools,Integer totalTokens,BigDecimal cost,
                       Decision plan,boolean legacy,List<ExecutionEvent> events) {}
 
-    public PageResult<Run> list(int pageNo,Long id,Long agent,Integer days,String result,String plan) {
-        if (pageNo<1 || (id!=null && id<=0) || (agent!=null && agent<=0) || (days!=null && (days<1 || days>365))
+    public PageResult<Run> list(int pageNo,Long id,Long agent,Integer days,Integer version,String result,String plan) {
+        if (pageNo<1 || (version!=null && (version<=0 || agent==null)) || (id!=null && id<=0) || (agent!=null && agent<=0) || (days!=null && (days<1 || days>365))
                 || (result!=null && !RESULTS.contains(result)) || (plan!=null && !PLANS.contains(plan)))
             throw BusinessException.of(ResultCode.PARAM_ERROR,"请检查任务筛选条件");
-        var page=mapper.list(PageResult.request(pageNo),id,agent,days,result,plan,System.currentTimeMillis());
+        var page=mapper.list(PageResult.request(pageNo),id,agent,days,version,result,plan,System.currentTimeMillis());
         return new PageResult<>(page.getRecords().stream().map(row -> view(row,false)).toList(),page.getTotal());
     }
 
@@ -43,7 +43,7 @@ public class ExecutionService {
         return view(row,true);
     }
 
-    private Run view(ExecutionMapper.Row row,boolean detail) {
+    Run view(ExecutionMapper.Row row,boolean detail) {
         try {
             var trace=json.readValue(row.summary(),AgentTrace.class);
             boolean legacy=row.events()==null;

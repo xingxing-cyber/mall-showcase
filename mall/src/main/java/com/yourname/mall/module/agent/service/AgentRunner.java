@@ -45,6 +45,13 @@ public class AgentRunner {
     private static final Pattern COMBINATION = Pattern.compile("搭配|组合|一套");
     private static final Pattern QUOTE = Pattern.compile("加购|加入购物车|放入购物车|试算|搭配|组合|运费|总价|合计|预算|一共|实付|到手价");
 
+    static boolean fitsSteps(int done,int requested,int limit) { return done+requested<=limit; }
+
+    static BigDecimal budgetOf(String question) {
+        var match = BUDGET.matcher(question);
+        return match.find() ? new BigDecimal(match.group(1)!=null ? match.group(1) : match.group(2)) : null;
+    }
+
     public record Answer(String text, int tokens, List<Long> skuIds, AgentTrace trace, List<SelectionItem> items, List<ExecutionEvent> events) {}
     private record Signature(String name, JsonNode args) {}
     private record Call(String id, ToolCall request) {}
@@ -87,8 +94,7 @@ public class AgentRunner {
             var cfg = binding.config();
             deadline = start+Duration.ofSeconds(cfg.timeoutSeconds()).toNanos();
             remaining = cfg.maxTokens();
-            var match = BUDGET.matcher(question);
-            budget = match.find() ? new BigDecimal(match.group(1)!=null ? match.group(1) : match.group(2)) : null;
+            budget = budgetOf(question);
             for (var tool : registry.catalog()) {
                 if (!cfg.tools().contains(tool.key())) continue;
                 allowed.put(tool.key(),tool);
@@ -135,7 +141,7 @@ public class AgentRunner {
                     return finish("DONE",text);
                 }
                 if (!calls.isArray()) throw new Stop("INVALID_RESPONSE");
-                if (calls.size()+steps.size()>binding.config().maxSteps()) throw new Stop("STEP_LIMIT");
+                if (!fitsSteps(steps.size(),calls.size(),binding.config().maxSteps())) throw new Stop("STEP_LIMIT");
                 var batch = new ArrayList<Call>();
                 var clean = new ArrayList<Object>();
                 for (JsonNode item : calls) {

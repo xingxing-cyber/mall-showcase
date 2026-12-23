@@ -2,6 +2,7 @@ package com.yourname.mall.module.agent.service;
 
 import com.yourname.mall.module.agent.dto.ToolInputs.*;
 import com.yourname.mall.module.agent.tool.ReadTool;
+import com.yourname.mall.module.benefit.service.BenefitService;
 import com.yourname.mall.module.benefit.service.BenefitService.Coupon;
 import com.yourname.mall.module.order.service.OrderService;
 import com.yourname.mall.module.order.vo.SelectionItem;
@@ -44,12 +45,14 @@ public class PricingTools {
         return new ReadTool<>("calculateOrderPrice","结算试算","按当前账号试算会员优惠、指定券、指定积分及运费；可比较总预算。不创建订单。",
                 Quote.class,(user,input) -> {
             var selection = orders.quoteSelection(user,lines(input.items()),input.couponId(),input.points());
-            var q = selection.price();
-            var budget = input.budget();
-            return new Estimate(selection.items(),q.totalAmount(),q.memberDiscount(),q.couponDiscount(),
-                    q.pointsUsed(),q.pointsDiscount(),q.freight(),q.payAmount(),budget,
-                    budget==null ? null : q.payAmount().compareTo(budget)<=0,
-                    budget==null ? null : q.payAmount().subtract(budget).max(BigDecimal.ZERO));
+            return estimate(selection.items(),selection.price(),input.budget());
         });
+    }
+
+    static Estimate estimate(List<SelectionItem> items,BenefitService.Quote q,BigDecimal budget) {
+        return new Estimate(items,q.totalAmount(),q.memberDiscount(),q.couponDiscount(),
+                q.pointsUsed(),q.pointsDiscount(),q.freight(),q.payAmount(),budget,
+                budget==null ? null : q.payAmount().compareTo(budget)<=0,
+                budget==null ? null : q.payAmount().subtract(budget).max(BigDecimal.ZERO));
     }
 }

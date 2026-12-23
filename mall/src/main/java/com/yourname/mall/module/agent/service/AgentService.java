@@ -177,6 +177,13 @@ public class AgentService {
         return config;
     }
 
+    // 仅供离线规则检查，历史快照不能用于调用真实模型或商城工具。
+    AgentConfig snapshot(long id,int version) {
+        var row=existing(mapper.find(id));
+        if (version<1 || version>row.published()) throw invalid("请选择已发布的版本");
+        return decode(mapper.snapshot(id,version));
+    }
+
     @Transactional(readOnly=true)
     public AgentConfig published(long id, int version) {
         var row = existing(mapper.find(id));

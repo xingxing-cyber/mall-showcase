@@ -14,8 +14,9 @@ public class ExecutionController {
     @GetMapping
     public Result<?> list(@RequestParam(defaultValue="1") int pageNo, @RequestParam(required=false) Long id,
                           @RequestParam(required=false) Long agent, @RequestParam(required=false) Integer days,
+                          @RequestParam(required=false) Integer version,
                           @RequestParam(required=false) String result, @RequestParam(required=false) String plan) {
-        return Result.success(service.list(pageNo,id,agent,days,result,plan));
+        return Result.success(service.list(pageNo,id,agent,days,version,result,plan));
     }
 
     @GetMapping("/{id}")

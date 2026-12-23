@@ -80,15 +80,21 @@ public class BenefitService {
         BigDecimal saving = BigDecimal.ZERO;
         if (id!=null) saving = coupons.stream().filter(c -> c.id==id).findFirst()
                 .orElseThrow(() -> BusinessException.of(ResultCode.PARAM_ERROR,"优惠券不可用或未达到会员价门槛")).saving;
+        return settle(total,tier,memberPrice,coupons,saving,account.points(),dto.getPoints(),freight);
+    }
+
+    // 只计算已核实优惠后的金额，不读取账户、不核销权益。生产结算和离线规则用例共用。
+    public static Quote settle(BigDecimal total,Tier tier,BigDecimal memberPrice,List<Coupon> coupons,
+                               BigDecimal saving,long balance,Long points,BigDecimal freight) {
         BigDecimal after = memberPrice.subtract(saving);
         // 1 积分抵 1 分钱，最多抵券后金额的 20%，向下取整。
-        long max = Math.min(Math.max(0,account.points()),after.movePointRight(2).longValueExact()/5);
-        long used = dto.getPoints()==null ? 0 : dto.getPoints();
+        long max = Math.min(Math.max(0,balance),after.movePointRight(2).longValueExact()/5);
+        long used = points==null ? 0 : points;
         check(used>=0 && used<=max,"当前最多可抵扣 "+max+" 积分，请重新确认");
         BigDecimal offset = BigDecimal.valueOf(used,2);
         BigDecimal due = after.subtract(offset).add(freight);
         check(due.compareTo(new BigDecimal("99999999.99"))<=0,"含运费金额超出可结算范围");
-        return new Quote(total,tier.name,total.subtract(memberPrice),coupons,saving,account.points(),max,used,offset,freight,due);
+        return new Quote(total,tier.name,total.subtract(memberPrice),coupons,saving,balance,max,used,offset,freight,due);
     }
 
     public Quote preview(long user, BigDecimal total, OrderCreateDTO dto, BigDecimal freight) {

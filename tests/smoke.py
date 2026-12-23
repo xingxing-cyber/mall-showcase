@@ -1177,6 +1177,37 @@ def cart_plans(guide,toggle):
     print('PASS cart plans: user confirmation, pure follow-up, concurrent replay, rejection, replacement, expiry, revocation and atomic SKU checks')
 
 
+def quality_report(gid):
+    base='admin/agents/quality'
+    path=f'{base}/{gid}?version='
+    api(base,code=401)
+    api(path+'1',user,code=403)
+    api(path+'1&days=8',admin,code=1001)
+    api(path+'1&baseline=1',admin,code=1001)
+    api(path+'1&baseline=6',admin,code=1001)
+    guides=api(base,admin)
+    assert any(g['id']==gid and g['published']==5 for g in guides)
+    before=api(runs,admin)['total']
+    data=api(path+'1&baseline=2&days=1',admin)
+    assert not any(s in str(data) for s in ['prompt','modelRef','sessionKey','skuId','userId','private-guide','arguments'])
+    a,b=data['current'],data['baseline']
+    assert a['version']==1 and a['tasks']==sum(a['reasons'].values()) and a['completed']==a['reasons']['DONE']
+    assert 'CART_REVIEW' not in a['reasons'] and a['decisions']['ADDED']+a['decisions']['DECLINED']==3,a
+    assert a['modelCalls']>a['modelOk'] and a['toolCalls']>a['toolOk'] and a['votes']==a['helpful']==1
+    assert 0<a['tokenSamples']<=a['tasks']-2 and a['tokens']>0 and a['p95Ms']>=0 and not a['truncated']
+    assert [c['actual'] for c in a['checks']]==[6504,6498,6504,6504,6404] and all(c['result']=='PASS' for c in a['checks'])
+    assert api(f'{runs}?agent={gid}&version=2&result=STOPPED',admin)['total']==1
+    api(runs+'?version=2',admin,code=1001)
+    assert b['reasons']=={'STEP_LIMIT':1} and b['completed']==0 and b['modelOk']==1
+    assert all(c['result']=='STEP_LIMIT' and c.get('actual') is None for c in b['checks'])
+    timed=api(path+'4&baseline=5',admin)
+    assert timed['current'].get('avgCost') is None and timed['current']['costSamples']==0
+    assert timed['baseline']['cost']==timed['baseline']['avgCost']==1.5002
+    assert timed['baseline']['reasons']=={'COST_LIMIT':1} and timed['baseline']['costSamples']==1
+    assert api(runs,admin)['total']==before
+    print('PASS Agent quality: scoped comparison, missing usage, deduplicated decisions, feedback and offline rule checks')
+
+
 def guide_flow(index_id,private):
     root='admin/agents'
     center=api(root,admin)
@@ -1201,6 +1232,8 @@ def guide_flow(index_id,private):
     original=api('store')
     try:
         api('admin/store',admin,dict(original,freight=6),'PUT')
+        empty=api(f'admin/agents/quality/{gid}?version=1',admin)['current']
+        assert not empty['tasks'] and empty.get('tokens') is None and empty.get('p95Ms') is None
         result=ask(question)
         execution_trace(result,guide)
         trace=result['agent']
@@ -1268,6 +1301,7 @@ def guide_flow(index_id,private):
         billed=api(runs+'/'+str(charged['messageId']),admin)
         assert billed['cost']==1.5002 and billed['events'][0]['cost']==billed['cost'],billed
         assert limited['reason']=='COST_LIMIT' and not limited['steps'],limited
+        quality_report(gid)
         rev+=3
         toggle(rev,False)
         assert not api('ai/guides',buyer)

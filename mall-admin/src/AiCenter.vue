@@ -4,7 +4,8 @@
                  :aria-current="tab===key?'page':null">{{ title }}</router-link>
   </nav>
   <AiAgents v-if="tab==='agents'" />
-  <AgentExecutions v-else-if="tab==='executions'" :key="route.query.agent" />
+  <AgentExecutions v-else-if="tab==='executions'" :key="route.fullPath" />
+  <AgentQuality v-else-if="tab==='quality'" />
   <AiModels v-else-if="tab==='models'" />
   <AiPrompt v-else-if="tab==='prompt'" />
   <AiKnowledge v-else-if="tab==='knowledge'" />
@@ -14,13 +15,14 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AiAgents from './agent/AiAgents.vue'
+import AgentQuality from './agent/AgentQuality.vue'
 import AgentExecutions from './agent/AgentExecutions.vue'
 import AiModels from './AiModels.vue'
 import AiPrompt from './AiPrompt.vue'
 import AiKnowledge from './AiKnowledge.vue'
 import AiReports from './AiReports.vue'
 const route=useRoute()
-const tabs={home:'AI 工作台',agents:'智能体管理',executions:'执行追踪',models:'模型管理',prompt:'提示词管理',knowledge:'知识库管理',calls:'调用记录'}
+const tabs={home:'AI 工作台',agents:'智能体管理',executions:'执行追踪',quality:'版本评测',models:'模型管理',prompt:'提示词管理',knowledge:'知识库管理',calls:'调用记录'}
 const tab=computed(()=>Object.hasOwn(tabs,route.query.tab)?route.query.tab:'home')
 </script>
 <style scoped>

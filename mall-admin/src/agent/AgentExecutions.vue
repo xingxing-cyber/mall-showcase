@@ -6,9 +6,9 @@
       <el-button :icon="Refresh" :loading="loading" @click="load(page)">刷新</el-button>
     </header>
     <form class="filters" @submit.prevent="load(1)">
-      <router-link v-if="agent" to="/ai?tab=executions" aria-label="清除智能体筛选">智能体 #{{ agent }} ×</router-link>
+      <router-link v-if="agent" to="/ai?tab=executions" aria-label="清除智能体筛选">智能体 #{{ agent }}{{ version?` · V${version}`:'' }} ×</router-link>
       <el-select v-model="days" aria-label="回复时间" @change="load(1)">
-        <el-option v-for="d in [0,1,7,30]" :key="d" :label="d?`近 ${d} 天`:'全部时间'" :value="d" />
+        <el-option v-for="d in [0,1,7,30,90]" :key="d" :label="d?`近 ${d} 天`:'全部时间'" :value="d" />
       </el-select>
       <el-select v-model="result" placeholder="执行结果" aria-label="执行结果" clearable @change="load(1)">
         <el-option v-for="(label,value) in results" :key="value" :label="label" :value="value" />
@@ -51,9 +51,11 @@ import { url } from './agent'
 import { results, plans, reasons, number, money, duration, stamp, tone, validId } from './executions'
 import ExecutionDetail from './ExecutionDetail.vue'
 
-const router=useRouter(), initial=useRoute().query.agent
+const router=useRouter(), query=useRoute().query, initial=query.agent
 const agent=typeof initial==='string' && validId(initial) ? initial : undefined
-const task=ref(''), days=ref(0), result=ref(''), plan=ref('')
+const version=agent && validId(query.version) && +query.version<=2147483647 ? +query.version : undefined
+const task=ref(''), days=ref([1,7,30,90].includes(+query.days)?+query.days:0)
+const result=ref(query.result==='STOPPED'?'STOPPED':''), plan=ref('')
 const filtered=computed(()=>agent || days.value || result.value || plan.value || task.value)
 const page=ref(1), selected=ref(null), data=ref(null), loading=ref(true)
 let revision=0
@@ -66,7 +68,7 @@ async function load(n){
   if(task.value && !validId(task.value)) return ElMessage.warning('请输入有效的正整数任务编号')
   const request=++revision
   page.value=n; loading.value=true
-  const params={pageNo:n,agent,days:days.value||undefined,id:task.value||undefined,
+  const params={pageNo:n,agent,version,days:days.value||undefined,id:task.value||undefined,
     result:result.value||undefined,plan:plan.value||undefined}
   try {
     const rows=await api.get(`${url}/executions`,{params})

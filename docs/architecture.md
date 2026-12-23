@@ -108,3 +108,9 @@ flowchart LR
 `AgentModel` 在调用结束时复用 `AiUsage` 的同一份计量数据。`AgentRunner` 按请求收集模型事件和实际执行过的工具事件。`ChatHistory` 在保存回复的事务内写入 `ai_agent_trace` 和 `ai_agent_execution`，后者通过外键随回复摘要删除。清单复核另存原清单编号，便于多次追问后查看同一次加购决定。
 
 后台通过 `ExecutionController → ExecutionService → ExecutionMapper` 分页查询，按当前时间计算待确认清单是否已过期。列表只返回摘要，详情返回有序事件。买家 SSE 和历史接口仍使用原摘要。详见[追踪使用说明](executions.md)。
+
+## 版本成本与规则评测（C6）
+
+`QualityController → QualityService → QualityMapper`。只读事务内读取同一智能体的发布快照和同一截止时间的任务样本，复用 `ExecutionService` 的逐轮计量逻辑。两个版本各取最新 1000 条导购任务，额外读取一条判断是否截断。按原试算编号汇总清单，排除 `CART_REVIEW`。不向浏览器发送明细、买家信息或快照中的提示词。
+
+`GuideBenchmark` 按固定计划检查工具与步数，调用 `AgentRunner.budgetOf`、`BenefitService.settle` 和 `PricingTools.estimate` 核对金额与预算。离线检查和历史表现分开呈现，详见[指标与限制](quality.md)。
