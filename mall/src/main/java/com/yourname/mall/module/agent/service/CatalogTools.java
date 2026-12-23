@@ -47,7 +47,7 @@ public class CatalogTools {
         return new ReadTool<>("searchProducts","商品搜索","按关键词和可选单价上限查在售有货商品，最多 5 件，返回商品和规格 ID。",
                 Search.class,(user,input) -> {
             var cap = input.maxPrice()==null ? new BigDecimal("99999999.99") : input.maxPrice();
-            return search.search(cap,input.keyword().strip()).stream().map(p ->
+            return search.search(BigDecimal.ZERO,cap,input.keyword().strip()).stream().map(p ->
                     new Match(p.id(),p.name(),p.minPrice(),p.totalStock(),parse(p.variants()))).toList();
         });
     }

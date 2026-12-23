@@ -15,9 +15,11 @@ public interface ShoppingMapper {
                                         'price',s.price,'stock',s.stock)) AS variants
         FROM product_spu p
         JOIN product_sku s ON p.id=s.spu_id JOIN category c ON p.category_id=c.id
-        WHERE p.status=1 AND p.deleted=0 AND c.deleted=0 AND s.deleted=0 AND s.stock>0 AND s.price<=#{maxPrice}
+        WHERE p.status=1 AND p.deleted=0 AND c.deleted=0 AND s.deleted=0 AND s.stock>0
+          AND s.price BETWEEN #{minPrice} AND #{maxPrice}
         AND (c.name=#{term} OR LOCATE(#{term}, CONCAT_WS(' ',p.name,p.subtitle,s.sku_name,s.attrs))>0)
         GROUP BY p.id,p.name,p.sales ORDER BY p.sales DESC,p.id LIMIT 5
         """)
-    List<ProductRow> search(@Param("maxPrice") BigDecimal maxPrice, @Param("term") String term);
+    List<ProductRow> search(@Param("minPrice") BigDecimal minPrice, @Param("maxPrice") BigDecimal maxPrice,
+                            @Param("term") String term);
 }

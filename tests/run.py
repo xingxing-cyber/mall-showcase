@@ -184,6 +184,39 @@ class Model(BaseHTTPRequestHandler):
             event(dict(role='assistant',content='OK'),'stop')
             return
         assert payload['tools']
+        if question=='我想买一个笔记本':
+            assert '笔记本电脑' in payload['messages'][0]['content']
+            event(dict(role='assistant',content='预算和主要用途是什么？'),'stop')
+            return
+        if question in ('5000-8000元，游戏娱乐多一些，高性能','对比游戏本和轻薄本','有适合潜水的笔记本吗？'):
+            assert 'minPrice' in payload['tools'][0]['function']['parameters']['properties']
+            results=[json.loads(m['content']) for m in payload['messages'] if m['role']=='tool']
+            gaming=question.startswith('5000')
+            if gaming:
+                assert any(m['content']=='我想买一个笔记本' for m in payload['messages'])
+                # Missing bounds from the model must not broaden the buyer's explicit range.
+                searches=[dict(keyword='笔记本',maxPrice=8000),dict(keyword='游戏本'),dict(keyword='轻薄本')]
+            else:
+                searches=[dict(keyword='笔记本',minPrice=5999,maxPrice=8299)]
+            if len(results)<len(searches):
+                args=json.dumps(searches[len(results)])
+                tool=dict(index=0,id='search_'+str(len(results)),type='function',function=dict(name='searchProducts',arguments=args))
+                event(dict(role='assistant',tool_calls=[tool]))
+                event({},'tool_calls')
+                return
+            prices={v['price'] for row in results[0] for v in row['variants']}
+            assert all('skuId' not in v for group in results for row in group for v in row['variants'])
+            if gaming:
+                assert 5999 in prices and all(5000<=n<=8000 for n in prices),prices
+                assert results[1][0]['totalStock']==26 and results[1][0]['minPrice']==7499 and results[2]
+                event(dict(role='assistant',content='推荐 **独显游戏'))
+                event(dict(content='笔记本**（深空灰 16G+1T），7,499 元。'),'stop')
+            elif question.startswith('对比'):
+                assert prices=={5999,6499,7499,8299},prices
+                event(dict(role='assistant',content='**独显游戏笔记本** ¥7499，**轻薄笔记本电脑** 5999 元。'),'stop')
+            else:
+                event(dict(role='assistant',content='没有查到符合要求的商品。'),'stop')
+            return
         laptop = question in ('轻薄笔记本电脑有什么颜色', '6000 元以内呢？')
         limited = question == '6000 元以内呢？'
         if last['role'] == 'tool':
@@ -623,6 +656,25 @@ def run(tmp, jar=JAR, rabbit=False):
             assert Model.requests>calls and demo('ai/quota',a)['limit']==20 and demo('ai/quota',a)['remaining']==19
             assert demo('ai/quota',b)['remaining']==20
             assert int(demoSql('SELECT COUNT(*) FROM ai_invocation'))>0
+            intro=demo('ai/chat',a,dict(message='我想买一个笔记本'))
+            assert 'products' not in intro
+            question=dict(sessionKey=intro['sessionKey'],message='5000-8000元，游戏娱乐多一些，高性能')
+            req=Request('http://127.0.0.1:18393/api/ai/chat/stream',json.dumps(question).encode(),
+                        {'Authorization':'Bearer '+a,'Content-Type':'application/json'})
+            with http.open(req,timeout=15) as response:
+                stream=response.read().decode().replace('\r','')
+            assert 'event:done' in stream and 'event:failure' not in stream,stream
+            meta=next(json.loads(part.split('data:',1)[1])['value'] for part in stream.split('\n\n') if part.startswith('event:meta'))
+            cards=meta['products']
+            assert len(cards)==1 and cards[0]['name']=='独显游戏笔记本',cards
+            assert cards[0]['variants']==[dict(skuId=37,skuName='深空灰 16G+1T',price=7499,stock=26)],cards
+            history=demo('ai/sessions/'+intro['sessionKey']+'/messages',a)
+            assert history[-1]['products']==cards and history[-1]['messageId']==meta['messageId']
+            compare=demo('ai/chat',a,dict(message='对比游戏本和轻薄本'))
+            assert [p['spuId'] for p in compare['products']]==[19,3],compare
+            assert [[v['price'] for v in p['variants']] for p in compare['products']]==[[7499],[5999]]
+            assert 'products' not in demo('ai/chat',a,dict(message='有适合潜水的笔记本吗？'))
+            print('PASS showcase chat: budget range, repeated searches, final SKU, SSE + history, comparison order and no match')
             # Every table except the explicit live storefront publication now has real or sample rows.
             tables=demoSql('SHOW TABLES').splitlines()
             empty=demoSql(' UNION ALL '.join(f"SELECT '{t}' WHERE NOT EXISTS (SELECT 1 FROM `{t}`)" for t in tables))
