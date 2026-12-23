@@ -87,6 +87,15 @@ def start():
                MALL_ADMIN_PASSWORD=admin.read_text(encoding='ascii').strip(), JWT_SECRET=keys['jwt'],
                MALL_PAY_SECRET=keys['pay'], SPRING_PROFILES_ACTIVE='prod', SERVER_ADDRESS=HOST,
                SERVER_PORT='8080', LOGGING_FILE_NAME=str(DATA / 'app.log'))
+    # Only forward the documented numeric guard settings, not unrelated deployment variables.
+    for key in ['MALL_AI_REQUESTS_PER_MINUTE'] + ['MALL_GUARD_'+name for name in (
+            'LOGIN','REGISTER','READ','WRITE','ORDER','FLASH','CALLBACK','PROBE','DAILY','OUTBOUND','PARALLEL','PERSONAL')]:
+        if key in os.environ:
+            value=os.environ[key]
+            minimum=0 if key in ('MALL_GUARD_DAILY','MALL_GUARD_OUTBOUND') else 1
+            if not value.isascii() or not value.isdecimal() or len(value)>10 or not minimum<=int(value)<=2147483647:
+                sys.exit('请检查服务保护配置：'+key)
+            env[key]=value
     if '--rabbit' in sys.argv:
         # 只允许显式连接本地 broker。与隔离测试使用不同的队列名。
         port = os.environ.get('MALL_DEMO_RABBIT_PORT','5672')

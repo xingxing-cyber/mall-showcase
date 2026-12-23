@@ -1,6 +1,7 @@
 package com.yourname.mall.module.ai.controller;
 
 import com.yourname.mall.common.result.Result;
+import com.yourname.mall.common.exception.GuardException;
 import com.yourname.mall.common.util.UserContext;
 import com.yourname.mall.module.ai.dto.Question;
 import com.yourname.mall.module.ai.dto.ChatFeedback;
@@ -13,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-import reactor.core.scheduler.Schedulers;
 
 import java.io.*;
 import java.time.Duration;
@@ -55,6 +55,8 @@ public class ChatController {
             result.put("content",turn.answer().toString());
             result.putAll(turn.details());
             return Result.success(result);
+        } catch (GuardException e) {
+            throw e;
         } catch (RuntimeException e) {
             log.warn("客服调用失败: {}",e.getClass().getSimpleName());
             return Result.fail("智能客服暂时不可用，请稍后再试");
@@ -65,10 +67,10 @@ public class ChatController {
     public SseEmitter stream(@RequestBody @Valid Question input) {
         SseEmitter out = new SseEmitter(135000L);
         var turn = service.prepare(input,step -> send(out,"step",step));
-        var task = turn.responses().subscribeOn(Schedulers.boundedElastic()).subscribe(
+        var task = turn.responses().subscribe(
             text -> send(out,"delta",text), error -> {
                 log.warn("流式客服中断: {}",error.getClass().getSimpleName());
-                try { send(out,"failure","智能客服暂时不可用，请稍后再试"); }
+                try { send(out,"failure",error instanceof GuardException ? error.getMessage() : "智能客服暂时不可用，请稍后再试"); }
                 finally { out.complete(); }
             }, () -> {
                 try {

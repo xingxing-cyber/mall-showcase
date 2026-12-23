@@ -74,6 +74,13 @@
           <button @click="go('/coupons?mine=1')"><el-icon><Ticket /></el-icon>我的优惠券</button>
           <button @click="go('/cart')"><el-icon><ShoppingCart /></el-icon>购物车</button>
         </nav>
+        <div v-if="quota" class="quota" aria-live="polite">
+          <span v-if="quota.remaining==null">暂时无法查看 AI 额度</span>
+          <span v-else-if="!quota.siteAvailable">商城 AI 额度已用完，北京时间零点重置</span>
+          <span v-else-if="quota.remaining===0">今日 AI 额度已用完，北京时间零点重置</span>
+          <span v-else>今日 AI 还可提问 {{ quota.remaining }} 次</span>
+          <span>查订单不占额度</span>
+        </div>
         <div class="composer">
           <el-input v-model="draft" type="textarea" :rows="2" resize="none" maxlength="500" aria-label="输入问题"
             placeholder="问商品、查订单或咨询售后…" @keydown.enter.exact="enter" />
@@ -122,6 +129,14 @@ function switchMode() {
   // 只有明确选中历史回复的同一发布版本才延续该导购对话。
   if (!selected.value || identity(messages.value.at(-1)?.agent)!==selected.value) reset()
 }
+const quota=ref(null)
+let quotaLoad=0
+async function loadQuota(){
+  const id=++quotaLoad, token=user.token
+  if (!token) return
+  const result=await request.get('/ai/quota').catch(()=>null)
+  if (id===quotaLoad && token===user.token) quota.value=result
+}
 let guideLoad=0
 async function loadGuides() {
   const id=++guideLoad
@@ -150,6 +165,8 @@ async function refresh() {
 function open() {
   if (!user.isLoggedIn) return router.push({ name:'login', query:{redirect:router.currentRoute.value.fullPath} })
   visible.value = true
+  quota.value=null
+  loadQuota()
   loadGuides()
   refresh().catch(() => { visible.value = false })
   if (key.value && !busy.value && !messages.value.at(-1)?.failed) restore()
@@ -203,7 +220,7 @@ async function ask(message) {
     reply.failed=true
     reply.content = e.name === 'AbortError' ? '已停止回复' : e.message
     if (!draft.value) draft.value = message
-  } finally { stream.value = null; scroll() }
+  } finally { stream.value = null; scroll(); if(visible.value) loadQuota() }
 }
 </script>
 <style scoped>
@@ -255,6 +272,7 @@ nav { overflow-x:auto; padding-bottom:10px; gap:14px; scrollbar-width:thin }
 nav button { gap:4px; font-size:13px; white-space:nowrap; padding:3px 0 }
 nav .el-icon,nav button:hover { color:var(--accent) }
 button:disabled { opacity:.6; cursor:not-allowed }
+.quota { display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;color:var(--muted);font-size:12px;margin:0 2px 8px }
 .composer { border:1px solid var(--el-border-color); border-radius:18px; padding:12px 14px; transition:border-color .2s,box-shadow .2s }
 .composer:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--tint) }
 .composer :deep(.el-textarea__inner) { box-shadow:none; padding:0 }

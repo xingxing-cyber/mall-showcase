@@ -4,6 +4,7 @@ import com.yourname.mall.common.result.Result;
 import com.yourname.mall.common.result.ResultCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
@@ -22,11 +23,18 @@ import java.util.stream.Collectors;
  * 全局异常处理。
  *
  * 注意：统一返回 HTTP 200 + 业务 code，
- * 只有认证（401）和权限（403）走 HTTP 状态码，方便前端统一拦截。
+ * 认证（401）、权限（403）和服务保护（429/503）同时使用 HTTP 状态码。
  */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(GuardException.class)
+    public ResponseEntity<Result<Void>> limited(GuardException e) {
+        return ResponseEntity.status(e.code==ResultCode.AI_GUARD_UNAVAILABLE ? 503 : 429)
+                .header("Retry-After",Long.toString(e.retryAfter)).header("Cache-Control","no-store")
+                .body(Result.fail(e.code,e.getMessage()));
+    }
 
     /** 业务异常：这是最常走的分支 */
     @ExceptionHandler(BusinessException.class)

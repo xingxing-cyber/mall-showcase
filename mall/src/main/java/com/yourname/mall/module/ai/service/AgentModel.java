@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.yourname.mall.module.ai.service.AiUsage.*;
 import com.yourname.mall.module.ai.service.ModelSettings.Profile;
 import lombok.RequiredArgsConstructor;
+import com.yourname.mall.module.guard.service.AiGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.Exceptions;
@@ -18,12 +19,14 @@ import java.util.concurrent.TimeoutException;
 public class AgentModel {
     private final ModelSettings settings;
     private final AiUsage usage;
+    private final AiGuard guard;
     private final WebClient client = WebClient.builder().codecs(c -> c.defaultCodecs().maxInMemorySize(256*1024)).build();
 
     public record Reply(JsonNode message, int input, int output, int total, boolean truncated) {}
 
     public Reply next(Profile profile, List<Object> messages, List<Object> tools, int maxTokens, long deadline,
                       java.util.function.BiConsumer<Outcome,Sample> observe) {
+        guard.reserveCall();
         var meter = new Meter();
         Outcome outcome = Outcome.FAILED;
         try {

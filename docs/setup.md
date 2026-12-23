@@ -73,7 +73,7 @@ source mall/src/main/resources/db/phase5e2.sql
 source mall/src/main/resources/db/phase5e3.sql
 ```
 
-可选的 [RabbitMQ 部署与验收](delivery.md) 不影响原启动方式。十七个增量脚本可重复执行。从 E2 升级到 E3 追加 `phase5e3.sql`，为存量商品初始化资料版本。从 E1 升级到 E2 追加 `phase5e2.sql`，默认没有秒杀活动。从 C6 升级到 E1 追加 `phase5e1.sql`，已有站内信不重新发送。从 C4 升级到 C5 追加 `phase4c5.sql`，旧任务仍显示原摘要。从 C3 升级到 C4 追加 `phase4c4.sql`，历史对话不补建加购任务。从 C1 / C2 升级到 C3 只需追加 `phase4c3.sql`（默认不向买家开放任何智能体）。从 B5 升级到 C1 只需执行 `phase4c1.sql`（智能体草稿和版本表）。更早版本需先补齐之前的迁移。第四阶段 B3 / B4 的库需先补 `phase4b5.sql`，新增卡片关联和反馈表。第四阶段 B2 / B2.5 的库在此之前还需补 `phase4b3.sql`，新增客服引用设置、检索日志与消息来源关联，默认关闭，不会重建索引。第四阶段 B1 的库应先补 `phase4b2.sql`，新增索引任务和向量表，不自动向量化历史文档。第四阶段 A 的库需先补 `phase4b1.sql`，新增知识库、文档和片段表。第三阶段 B 的库应先执行 `phase4a.sql`，原位扩展 `ai_settings`，新增模型选择、提示词版本和调用统计表，保留原模型和加密密钥。升级前先备份，迁移账号还需具备脚本要求的读写、ALTER、CREATE 和 REFERENCES 权限。MySQL 和应用时区请统一设为 Asia/Shanghai。
+从 E3 升级到 E4 不需要新增 SQL，按需调整[服务保护和 AI 额度](protection.md)后重新构建并重启。可选的 [RabbitMQ 部署与验收](delivery.md) 不影响原启动方式。十七个增量脚本可重复执行。从 E2 升级到 E3 追加 `phase5e3.sql`，为存量商品初始化资料版本。从 E1 升级到 E2 追加 `phase5e2.sql`，默认没有秒杀活动。从 C6 升级到 E1 追加 `phase5e1.sql`，已有站内信不重新发送。从 C4 升级到 C5 追加 `phase4c5.sql`，旧任务仍显示原摘要。从 C3 升级到 C4 追加 `phase4c4.sql`，历史对话不补建加购任务。从 C1 / C2 升级到 C3 只需追加 `phase4c3.sql`（默认不向买家开放任何智能体）。从 B5 升级到 C1 只需执行 `phase4c1.sql`（智能体草稿和版本表）。更早版本需先补齐之前的迁移。第四阶段 B3 / B4 的库需先补 `phase4b5.sql`，新增卡片关联和反馈表。第四阶段 B2 / B2.5 的库在此之前还需补 `phase4b3.sql`，新增客服引用设置、检索日志与消息来源关联，默认关闭，不会重建索引。第四阶段 B1 的库应先补 `phase4b2.sql`，新增索引任务和向量表，不自动向量化历史文档。第四阶段 A 的库需先补 `phase4b1.sql`，新增知识库、文档和片段表。第三阶段 B 的库应先执行 `phase4a.sql`，原位扩展 `ai_settings`，新增模型选择、提示词版本和调用统计表，保留原模型和加密密钥。升级前先备份，迁移账号还需具备脚本要求的读写、ALTER、CREATE 和 REFERENCES 权限。MySQL 和应用时区请统一设为 Asia/Shanghai。
 
 ```powershell
 # 终端 1：先配置本地环境（示例为占位符，请替换）

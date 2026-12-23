@@ -28,6 +28,7 @@ public final class ResultCode {
     public static final int NOT_FOUND = 1004;
     public static final int SYSTEM_ERROR = 1005;
     public static final int REPEAT_SUBMIT = 1006;
+    public static final int RATE_LIMIT = 1007;
 
     // ---------- 用户 ----------
     public static final int USER_NOT_FOUND = 2001;
@@ -61,4 +62,7 @@ public final class ResultCode {
     public static final int AI_DISABLED = 7001;
     public static final int AI_RATE_LIMIT = 7002;
     public static final int AI_MESSAGE_TOO_LONG = 7003;
+    public static final int AI_DAILY_LIMIT = 7004;
+    public static final int AI_BUSY = 7005;
+    public static final int AI_GUARD_UNAVAILABLE = 7006;
 }

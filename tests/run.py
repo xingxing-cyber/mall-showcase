@@ -151,6 +151,8 @@ class Model(BaseHTTPRequestHandler):
 
         question = next(m['content'] for m in reversed(payload['messages']) if m['role'] == 'user')
         evidence = [m['content'] for m in payload['messages'] if m['role']=='user' and m['content'].startswith('本轮商城参考资料')]
+        if question=='推荐耳机并发测试' and last['role']!='tool':
+            time.sleep(1.5)
         if question in FAQ_QUESTIONS:
             assert len(evidence)==1 and 'guide.md' not in evidence[0] and '专属词条' not in evidence[0]
             assert '本轮资料中直接相关' in payload['messages'][0]['content']
@@ -303,6 +305,9 @@ def run(tmp, jar=JAR, rabbit=False):
                        MALL_PAY_SECRET=secrets.token_hex(32), SPRING_PROFILES_ACTIVE='prod',
                        MYSQL_PASSWORD='', REDIS_PASSWORD='', LOGGING_FILE_NAME=str(tmp / 'app.log'),
                        MALL_ORDER_TIMEOUT_SECONDS='15', MALL_ORDER_SCAN_INTERVAL_MS='500')
+            # A whole storefront's fixtures run from one IP and one admin in a minute.
+            env.update(MALL_GUARD_LOGIN='200',MALL_GUARD_REGISTER='200',MALL_GUARD_READ='2000',
+                       MALL_GUARD_WRITE='1200',MALL_GUARD_ORDER='100',MALL_GUARD_PARALLEL='1')
             env.update(MALL_DELIVERY_INTERVAL_MS='150',MALL_DELIVERY_RABBIT=str(rabbit).lower())
             if rabbit:
                 import pika
@@ -389,6 +394,12 @@ def run(tmp, jar=JAR, rabbit=False):
                     result=json.load(response)
                 assert result['code']==code,(path,result['code'])
                 return result['data']
+            def denied(path,token,code,status=429,port=18392):
+                from urllib.error import HTTPError
+                try: call(path,token,dict(message='推荐耳机'),port=port)
+                except HTTPError as e:
+                    assert e.code==status and int(e.headers['Retry-After'])>0 and json.load(e)['code']==code
+                else: raise AssertionError('expected guard rejection')
             panel='admin/product-cache'
             token=call('auth/login',body=dict(username='admin',password=env['MALL_ADMIN_PASSWORD']))['token']
             second=dict(env,SERVER_PORT='18393',LOGGING_FILE_NAME=str(tmp / 'second.log'))
@@ -410,6 +421,22 @@ def run(tmp, jar=JAR, rabbit=False):
                 call('admin/products/status',token,dict(ids=[pid],status=0),'PUT',port=18393)
                 call(path,code=3002)
                 print('PASS cache: two JVMs, shared Redis hit, local reuse, cross-instance edit and unpublish')
+                from concurrent.futures import ThreadPoolExecutor
+                guard='admin/protection'
+                buyer=call('auth/login',body=dict(username='guardquota',password='test-pass'))['token']
+                left=call('ai/quota',buyer)['remaining']
+                with ThreadPoolExecutor(1) as pool:
+                    job=pool.submit(call,'ai/chat',buyer,dict(message='推荐耳机并发测试'))
+                    for _ in range(60):
+                        if call(guard,token,port=18393)['ai']['shared']['active']==1: break
+                        time.sleep(.02)
+                    else: raise AssertionError('second JVM did not observe active chat')
+                    denied('ai/chat/stream',buyer,7005,port=18393)
+                    denied('ai/chat',token,7005,port=18393)
+                    assert '无线降噪耳机' in job.result()['content']
+                assert call('ai/quota',buyer,port=18393)['remaining']==left-1
+                assert call(guard,token,port=18393)['ai']['shared']['active']==0
+                print('PASS guard: cross-JVM personal and global concurrency, denied turns free, completion releases slot')
             finally:
                 processes['second-api'].terminate()
                 processes['second-api'].wait(timeout=20)
@@ -421,6 +448,11 @@ def run(tmp, jar=JAR, rabbit=False):
             processes['redis'].wait(timeout=10)
             assert call('products/1')==expected
             failure=call(panel,token)['shared']
+            denied('ai/chat',buyer,7006,status=503)
+            assert call('ai/chat',buyer,dict(message='我的订单'))['content']
+            down=call(guard,token)
+            assert down['api']['localChecks']>0 and down['ai'].get('shared') is None
+            print('PASS guard: Redis outage blocks external AI, local order inquiry and ordinary reads still work')
             assert failure['errors']>prior['errors'] and failure['coolingDown'] and failure['loads']==prior['loads']+1
             launch('restored-redis',['redis-server','--bind',HOST,'--port','15393','--save','','--maxmemory','64mb'],15393)
             for _ in range(100):
@@ -431,6 +463,8 @@ def run(tmp, jar=JAR, rabbit=False):
             call(panel+'/local',token,method='DELETE')
             assert call('products/1')==expected and call(panel,token)['shared']['hits']>failure['hits']
             print('PASS cache: isolated Redis outage, MySQL fallback, reconnect and shared cache recovery')
+            assert '无线降噪耳机' in call('ai/chat',buyer,dict(message='推荐耳机'))['content']
+            print('PASS guard: AI resumes after Redis reconnect')
             server.shutdown()
     except Exception:
         for file in tmp.glob('*.log'):

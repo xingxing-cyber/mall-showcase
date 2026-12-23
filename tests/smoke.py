@@ -26,6 +26,10 @@ def api(path, token='', data=None, method=None, code=0, stream=False):
     try:
         response = client.open(Request(base + path, body, headers, method=method), timeout=20)
     except HTTPError as exc:
+        if exc.code in (429,503):
+            body=json.load(exc)
+            assert int(exc.headers['Retry-After'])>0 and body['code']==code,(path,exc.code,body)
+            return body['msg']
         assert exc.code == code, (path, exc.code)
         return
     with response:
@@ -172,7 +176,9 @@ path=models+'/'+str(second)
 api(path,admin,dict(extra,apiKey='',label='智能顾问'),'PUT')
 api(path+'/test',admin,{},'POST')
 vector=api(models,admin,dict(extra,kind='EMBEDDING',model='vector',label='向量'))['profiles'][-1]['id']
+prior_count=api('admin/protection',admin)['ai']['shared']['calls']
 api(f'{models}/{vector}/test',admin,{},'POST')
+assert api('admin/protection',admin)['ai']['shared']['calls']==prior_count+1
 api(routing,admin,dict(primaryId=vector),'PUT',code=1001)
 api(routing,admin,dict(primaryId=second,backupId=second),'PUT',code=1001)
 api(routing,admin,dict(primaryId=second,backupId=1),'PUT')
@@ -1267,7 +1273,12 @@ def guide_flow(index_id,private):
         api('admin/store',admin,dict(original,freight=6),'PUT')
         empty=api(f'admin/agents/quality/{gid}?version=1',admin)['current']
         assert not empty['tasks'] and empty.get('tokens') is None and empty.get('p95Ms') is None
+        turns=api('ai/quota',buyer)['remaining']
+        calls_before=api('admin/protection',admin)['ai']['shared']['calls']
         result=ask(question)
+        assert api('ai/quota',buyer)['remaining']==turns-1
+        assert api('admin/protection',admin)['ai']['shared']==dict(calls=calls_before+4,active=0)
+        print('PASS guard: four Agent requests counted as one buyer turn and four outbound calls')
         execution_trace(result,guide)
         trace=result['agent']
         assert trace['reason']=='DONE' and trace['rounds']==4 and len(trace['steps'])==4,result
@@ -1724,3 +1735,88 @@ def product_cache():
 
 
 product_cache()
+
+
+def guard_checks():
+    from datetime import datetime,timezone,timedelta
+    panel='admin/protection'
+    api(panel,code=401)
+    api(panel,user,code=403)
+    api('ai/quota',code=401)
+    report=lambda:api(panel,admin)
+    quota=lambda t:api('ai/quota',t)
+    rules={r['rule']:r for r in report()['api']['rules']}
+    assert rules['CHAT']['limit']==8 and rules['CHAT']['blocked']>=1
+    t=login('guarddemo')
+    uid=api('user/info',t)['id']
+    # 临时库预置窗口，验证动态 ID 共用一个抢购桶，不影响查询或其他账号。
+    minute=f'mall:guard:minute:FLASH:u:{uid}'
+    assert cache(f"SET {minute} {rules['FLASH']['limit']-1} EX 30")==b'+OK'
+    api('flash-sales/1/join',t,{},code=1001)
+    assert '太频繁' in api('flash-sales/2/join',t,{},code=1007)
+    api('flash-sales/2/join',user,{},code=1001)
+    assert api('products',t)['total']>0
+    assert next(row for row in report()['api']['rules'] if row['rule']=='FLASH')['blocked']==1
+    assert report()['ai']['shared']['active']==0
+    # Public registration uses the connection IP rather than a submitted username or a bearer identity.
+    reg='mall:guard:minute:REGISTER:ip:127.0.0.1'
+    assert int(cache('GET '+reg))>0
+    assert cache(f"SET {reg} {rules['REGISTER']['limit']} EX 60")==b'+OK'
+    try:
+        assert '注册' in api('auth/register',t,{},code=1007)
+    finally: cache('DEL '+reg)
+    api('auth/register',t,{},code=1001)
+    print('PASS guard: 429 + Retry-After, shared route bucket, independent user/read access and admin permissions')
+    today=datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    prefix='mall:guard:{ai}:'+today+':'
+    day=prefix+'user:'+str(uid)
+    calls=prefix+'calls'
+    assert cache(f"SET {day} {quota(t)['limit']-1} EX 120")==b'+OK'
+    start=report()['ai']['shared']['calls']
+    assert '无线降噪耳机' in api('ai/chat/stream',t,dict(message='推荐耳机'),stream=True)
+    assert quota(t)['remaining']==0 and quota(t)['siteAvailable'] and int(cache('GET '+calls))==start+2
+    assert '用完' in api('ai/chat',t,dict(message='推荐耳机'),code=7004)
+    assert '用完' in api('ai/chat/stream',t,dict(message='推荐耳机'),code=7004)
+    assert api('ai/chat',t,dict(message='我现在有什么订单'))['content']
+    assert int(cache('GET '+calls))==start+2
+    print('PASS guard: SSE tool continuation charged twice, one daily turn, local orders available after quota')
+    # Only one exchange remains: Spring AI must not issue its automatic tool follow-up.
+    t2=login('guardquota')
+    limit=report()['ai']['outbound']
+    assert cache(f'SET {calls} {limit-1} EX 120')==b'+OK'
+    try:
+        assert '用完' in api('ai/chat',t2,dict(message='推荐耳机'),code=7004)
+        assert report()['ai']['shared']==dict(calls=limit,active=0)
+        assert not quota(t2)['siteAvailable']
+        remaining=quota(t2)['remaining']
+        assert '用完' in api('ai/chat/stream',t2,dict(message='推荐耳机'),code=7004)
+        assert '用完' in api(settings+'/test',admin,{},code=7004)
+        assert quota(t2)['remaining']==remaining and not api('ai/sessions',t2)
+    finally:
+        assert cache(f'SET {calls} {start+2} EX 300')==b'+OK'
+    print('PASS guard: global outbound ceiling inside tool loop, probe blocked, no partial history or leaked slot')
+    # Two simultaneous model probes compete for the same final unit.
+    assert cache(f'SET {calls} {limit-1} EX 120')==b'+OK'
+    def probe(i):
+        req=Request(base+settings+'/test',b'{}',{'Authorization':'Bearer '+admin,'Content-Type':'application/json'})
+        try:
+            with client.open(req,timeout=15) as reply: return json.load(reply)['code']
+        except HTTPError as e:
+            assert e.code==429
+            return json.load(e)['code']
+    try:
+        with ThreadPoolExecutor(2) as pool:
+            assert sorted(pool.map(probe,range(2)))==[0,7004]
+        assert int(cache('GET '+calls))==limit
+    finally:
+        assert cache(f'SET {calls} {start+3} EX 300')==b'+OK'
+    # Simulate an expired lease after a process crash. A fresh turn must reclaim the slot.
+    active='mall:guard:{ai}:active'
+    for k in [active,active+':'+str(api('user/info',t2)['id'])]:
+        assert cache('ZADD '+k+' 1 orphan')==b':1'
+    assert '无线降噪耳机' in api('ai/chat',t2,dict(message='推荐耳机'))['content']
+    assert cache('ZCARD '+active)==b':0'
+    print('PASS guard: one remaining model slot admitted exactly one probe, expired leases reclaimed')
+
+
+guard_checks()

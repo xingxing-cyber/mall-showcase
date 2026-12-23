@@ -19,7 +19,7 @@ const auth = useAuth()
 router.beforeEach(to => auth.user && !allowed(auth.role,to.path) ? auth.home : true)
 async function start() {
   if (auth.token) {
-    try { await auth.refresh() } catch { auth.reset() }
+    try { await auth.refresh() } catch (error) { if (error.response?.status!==429) auth.reset() }
   }
   app.use(router)
   await router.isReady()

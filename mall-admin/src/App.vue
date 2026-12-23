@@ -16,6 +16,9 @@
       </form>
     </div>
   </main>
+  <main v-else-if="!auth.user" class="login">
+    <div>访问过于频繁，请稍后刷新页面重试。<el-button text @click="auth.reset()">退出登录</el-button></div>
+  </main>
   <AdminShell v-else-if="auth.user && allowed(auth.role,route.path)" @logout="auth.reset()" />
 </template>
 

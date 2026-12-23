@@ -27,7 +27,7 @@ python -X utf8 -u tests/verify.py --full
 | --- | ---: | ---: |
 | MySQL | 33481 | 33482 |
 | Redis | 15393 | 15394 |
-| Java API | 18392、18393（商品缓存双实例验证） | 8080 |
+| Java API | 18392、18393（商品缓存与 AI 并发双实例验证） | 8080 |
 | 模拟模型 | 18493 | 不启动模拟模型 |
 
 ## 提交约定
@@ -59,7 +59,7 @@ node --test mall-shop/src/api/chat.test.js mall-shop/src/components/chat/format.
 python tests/run.py
 ```
 
-`tests/run.py` 在 Windows 下使用 Python 3 标准库，知识库回归测试使用项目根目录的 `商城客服知识库.md` 作为样例。请先打包后端，确保 `java`、`mysqld`、`mysql`、`mysqladmin`、`redis-server` 均在 PATH。测试只监听本机 `33481`、`15393`、`18392`、`18393`、`18493`，若端口已占用会中止。每次在临时目录初始化独立 MySQL，核验数据目录后再导入种子表；Redis、应用和模拟模型独立运行，最后会短暂启动第二个 Java 实例验证[商品缓存](product-cache.md)，并重启测试专用 Redis 验证降级恢复；测试完成即退出。不使用现有商城库、真实 API Key 或外部 AI 服务。不要单独运行 `tests/smoke.py`。
+`tests/run.py` 在 Windows 下使用 Python 3 标准库，知识库回归测试使用项目根目录的 `商城客服知识库.md` 作为样例。请先打包后端，确保 `java`、`mysqld`、`mysql`、`mysqladmin`、`redis-server` 均在 PATH。测试只监听本机 `33481`、`15393`、`18392`、`18393`、`18493`，若端口已占用会中止。每次在临时目录初始化独立 MySQL，核验数据目录后再导入种子表；Redis、应用和模拟模型独立运行，最后会短暂启动第二个 Java 实例验证[商品缓存](product-cache.md)和[跨实例并发保护](protection.md)，并重启测试专用 Redis 验证降级恢复；测试完成即退出。不使用现有商城库、真实 API Key 或外部 AI 服务。不要单独运行 `tests/smoke.py`。
 
 ## 可选 RabbitMQ 回归
 

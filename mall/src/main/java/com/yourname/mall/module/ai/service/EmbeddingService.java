@@ -5,6 +5,7 @@ import com.yourname.mall.common.exception.BusinessException;
 import com.yourname.mall.module.ai.service.AiUsage.*;
 import com.yourname.mall.module.ai.service.ModelSettings.Profile;
 import lombok.RequiredArgsConstructor;
+import com.yourname.mall.module.guard.service.AiGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeoutException;
 public class EmbeddingService {
     private final ModelSettings settings;
     private final AiUsage usage;
+    private final AiGuard guard;
     private final WebClient client = WebClient.builder()
             .codecs(c -> c.defaultCodecs().maxInMemorySize(2 * 1024 * 1024)).build();
 
@@ -35,6 +37,7 @@ public class EmbeddingService {
     }
 
     public float[][] embed(Profile p, List<String> texts, int dimensions, Scene scene, int timeoutCap) {
+        guard.reserveCall();
         boolean test = scene==Scene.TEST;
         Meter meter = new Meter();
         Outcome outcome = Outcome.FAILED;

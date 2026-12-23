@@ -12,7 +12,9 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
+import com.yourname.mall.module.guard.service.AiGuard;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi;
@@ -33,7 +35,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class ModelSettings {
     private final ModelSettingsMapper mapper;
     private final OperationLog logs;
-    private final ChatClient.Builder defaults;
+    private final AiGuard guard;
     @Value("${spring.ai.openai.api-key:disabled}") private String initialKey;
     @Value("${spring.ai.openai.base-url}") private String initialUrl;
     @Value("${spring.ai.openai.chat.options.model}") private String initialModel;
@@ -234,8 +236,9 @@ public class ModelSettings {
         throw invalid("请重新填写密钥");
     }
     ChatClient client(Profile c) {
-        if (!c.managed) return defaults.clone().build();
-        var api = OpenAiApi.builder().baseUrl(c.endpoint).apiKey(key(c)).build();
+        // 启动配置和后台配置使用同一外呼过滤器，工具续轮与切换备用均不能绕过额度。
+        var api = OpenAiApi.builder().baseUrl(c.endpoint).apiKey(key(c))
+                .webClientBuilder(WebClient.builder().filter(guard.modelFilter())).build();
         var model = OpenAiChatModel.builder().openAiApi(api)
                 .defaultOptions(OpenAiChatOptions.builder().model(c.model).temperature(c.temperature.doubleValue()).build()).build();
         return ChatClient.create(model);

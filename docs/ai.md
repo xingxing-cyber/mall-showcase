@@ -102,4 +102,4 @@
 
 将 `AI_BASE_URL`（服务根地址，不含 `/v1`）、`AI_API_KEY`、`AI_MODEL` 设置为同一服务商提供的值并重启后端。需要兼容 `/v1/chat/completions`，支持流式响应、工具调用和 `stream_options.include_usage`。不配置时仍可查询本人订单，模型问答会提示未启用。开启后，用户问题、最近十轮对话和商品查询结果会发送给配置的模型服务，请知悉隐私和费用。
 
-使用 `POST /api/ai/chat/stream`（SSE，事件 `delta` / 可选 `sources` / `meta`（回复 `messageId`、可选 `products` 或 `orders`，收到 `done` 后才展示）/ `done` / `failure`）或 `POST /api/ai/chat`（一次性返回），请求体 `{"message":"推荐耳机","sessionKey":null}`；续聊传返回的 `sessionKey`。使用 Authorization 请求头，避免凭据进 URL。每次最多 500 字，默认每用户每分钟 10 次，使用 `MALL_AI_REQUESTS_PER_MINUTE` 调整。问答完成后成对保存，token 数以模型返回的用量为准，未返回时为 0，不作为结算账单。
+使用 `POST /api/ai/chat/stream`（SSE，事件 `delta` / 可选 `sources` / `meta`（回复 `messageId`、可选 `products` 或 `orders`，收到 `done` 后才展示）/ `done` / `failure`）或 `POST /api/ai/chat`（一次性返回），请求体 `{"message":"推荐耳机","sessionKey":null}`；续聊传返回的 `sessionKey`。使用 Authorization 请求头，避免凭据进 URL。每次最多 500 字，默认每用户每分钟 10 次，使用 `MALL_AI_REQUESTS_PER_MINUTE` 调整。普通客服和导购共享个人每日 20 轮、个人并发 1、全站并发 6 的默认限制；全站每日模型请求默认 600 次，含自动续轮及向量请求。[服务保护](protection.md)说明两种计数和降级方式。问答完成后成对保存，token 数以模型返回的用量为准，未返回时为 0，不作为结算账单。

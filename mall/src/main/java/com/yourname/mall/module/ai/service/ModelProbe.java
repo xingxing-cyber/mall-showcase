@@ -3,6 +3,7 @@ package com.yourname.mall.module.ai.service;
 import com.yourname.mall.module.ai.service.AiUsage.*;
 
 import lombok.RequiredArgsConstructor;
+import com.yourname.mall.common.exception.GuardException;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -25,7 +26,8 @@ public class ModelProbe {
             try {
                 embeddings.embed(p,List.of("测试"),0,Scene.TEST);
                 return true;
-            } catch (RuntimeException e) { return false; }
+            } catch (GuardException e) { throw e; }
+            catch (RuntimeException e) { return false; }
         }
         Meter meter = new Meter();
         Outcome outcome = Outcome.FAILED;
@@ -38,7 +40,8 @@ public class ModelProbe {
                                     && !response.getResult().getOutput().getText().isBlank();
                         }).reduce(false,(a,b)->a||b);
             if (Boolean.TRUE.equals(probe.timeout(Duration.ofSeconds(Math.min(10,p.timeoutSeconds()))).block())) outcome=Outcome.SUCCESS;
-        } catch (RuntimeException e) {
+        } catch (GuardException e) { throw e; }
+        catch (RuntimeException e) {
             if (reactor.core.Exceptions.unwrap(e) instanceof TimeoutException) outcome=Outcome.TIMEOUT;
         }
         usage.record(p,Scene.TEST,meter,outcome);

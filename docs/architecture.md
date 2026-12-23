@@ -130,3 +130,7 @@ flowchart LR
 ## 商品缓存（E3）
 
 `ProductController → ProductService → ProductCache`。先用 `ProductSpuMapper.live` 做一次轻量查询，确定可售性、版本和交易字段。按 `(商品 ID, 资料版本)` 查本机 Caffeine、共享 Redis，最后通过 `ProductContentReader` 读取静态资料。`CatalogService` 修改资料时在同一事务内推进版本；旧缓存不再被新查询选中。库存和销量变化无需逐个通知所有实例，也不驱逐仍然有效的商品文案。详见[一致性与故障边界](product-cache.md)。
+
+## 接口与 AI 服务保护（E4）
+
+认证授权后，MVC 拦截器按路由模板及账号或来源 IP 选择分钟窗口。普通接口限流在 Redis 故障时退回本机。聊天在本地查单、清单复核分流后，进入 AI 路径前原子校验个人轮次和并发；外部模型请求在每次发送前另扣全站额度，包括 Spring AI 自动工具续轮、Agent 推理及向量批次。无法核实额度时不调用模型。见[实现、参数和故障边界](protection.md)。

@@ -23,8 +23,8 @@ export const useUserStore = defineStore('user', () => {
     try {
       user.value = await getUserInfo()
       localStorage.setItem('mall_user', JSON.stringify(user.value))
-    } catch {
-      logout()
+    } catch (error) {
+      if (error.response?.status !== 429) logout()
     }
   }
 

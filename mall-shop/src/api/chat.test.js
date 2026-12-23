@@ -19,6 +19,16 @@ test('UTF-8 text and CRLF can split at any byte, credentials stay out of the URL
   assert.equal(answer, '耳机\n¥499')
 })
 
+test('quota and concurrency rejection before SSE show the server message without retry', async t => {
+  for(const status of [429,503]) {
+    const msg=status===429 ? '今天的模型调用额度已用完' : '暂时无法核对 AI 额度'
+    const stub=t.mock.method(globalThis,'fetch',async()=>Response.json({msg},{status}))
+    await assert.rejects(chatStream({}, 'test'), {message:msg})
+    assert.equal(stub.mock.callCount(),1)
+    stub.mock.restore()
+  }
+})
+
 test('configuration and stream errors are visible to the customer', async t => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({code:7001,msg:'客服尚未配置'}))
   await assert.rejects(chatStream({}, 'test'), /客服尚未配置/)

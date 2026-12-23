@@ -1,6 +1,7 @@
 package com.yourname.mall.module.knowledge.service;
 
 import com.yourname.mall.common.exception.BusinessException;
+import com.yourname.mall.common.exception.GuardException;
 import com.yourname.mall.common.result.ResultCode;
 import com.yourname.mall.module.ai.service.AiUsage.Scene;
 import com.yourname.mall.module.ai.service.EmbeddingService;
@@ -30,6 +31,8 @@ public class KnowledgeIndexWorker {
         if (job==null || indexes.claim(job.id())==0) return;
         try {
             process(job);
+        } catch (GuardException e) {
+            indexes.fail(job.id(),e.code==ResultCode.AI_DAILY_LIMIT ? "商城模型调用额度已用完，请在北京时间零点后重新构建" : "无法核对模型额度，请稍后重新构建");
         } catch (BusinessException e) {
             indexes.fail(job.id(),e.getMessage());
         } catch (RuntimeException e) {
